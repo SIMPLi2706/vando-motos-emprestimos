@@ -284,6 +284,11 @@ export function renderInstallments(options = {}) {
                 <button class="btn btn-secondary btn-sm btn-inst-promissory" data-loan-id="${item.loanId}" data-inst-num="${item.number}" title="Emitir Nota Promissória">
                   Promissória
                 </button>
+                ${adminAllowed ? `
+                  <button class="btn btn-danger btn-sm btn-delete-contract" data-loan-id="${item.loanId}" data-client-name="${escapeHtml(item.client.name)}" title="Excluir contrato completo e todas as parcelas">
+                    ${icon('trash', 12)} Excluir Contrato
+                  </button>
+                ` : ''}
               ` : `
                 <button class="btn btn-secondary btn-sm btn-receipt" data-id="${item.id}" title="Ver Recibo">
                   Recibo
@@ -294,6 +299,9 @@ export function renderInstallments(options = {}) {
                 ${adminAllowed ? `
                   <button class="btn btn-secondary btn-sm btn-revert" data-id="${item.id}" title="Estornar baixa" style="color: var(--red);">
                     Estornar
+                  </button>
+                  <button class="btn btn-danger btn-sm btn-delete-contract" data-loan-id="${item.loanId}" data-client-name="${escapeHtml(item.client.name)}" title="Excluir contrato completo e todas as parcelas">
+                    ${icon('trash', 12)} Excluir Contrato
                   </button>
                 ` : ''}
               `}
@@ -449,6 +457,19 @@ export function renderInstallments(options = {}) {
       });
     });
 
+    async function confirmAndDeleteContract(loanId, clientName) {
+      if (!loanId) {
+        showToast('Contrato não encontrado para exclusão.', 'error');
+        return;
+      }
+      const targetName = clientName || 'este cliente';
+      if (confirm(`Deseja realmente excluir TODO o contrato de ${targetName} e todas as suas parcelas?`)) {
+        await state.deleteLoan(loanId);
+        showToast('Contrato excluído com sucesso.', 'success');
+        window.refreshCurrentTab();
+      }
+    }
+
     tbody.querySelectorAll('.btn-revert').forEach(btn => {
       btn.addEventListener('click', () => {
         if (confirm('Deseja realmente estornar o pagamento desta parcela? Ela voltará para o status pendente.')) {
@@ -456,6 +477,12 @@ export function renderInstallments(options = {}) {
           showToast('Pagamento estornado com sucesso.');
           window.refreshCurrentTab();
         }
+      });
+    });
+
+    tbody.querySelectorAll('.btn-delete-contract').forEach(btn => {
+      btn.addEventListener('click', () => {
+        confirmAndDeleteContract(btn.dataset.loanId, btn.dataset.clientName);
       });
     });
 
@@ -524,6 +551,16 @@ export function renderInstallments(options = {}) {
               }
             });
           }
+        }
+
+        if (adminAllowed) {
+          items.push({
+            icon: icon('trash', 18),
+            label: 'Excluir Contrato',
+            description: 'Remover todo o empréstimo e suas parcelas vinculadas',
+            danger: true,
+            onClick: () => confirmAndDeleteContract(item.loanId, item.client.name)
+          });
         }
 
         window.openActionSheet({

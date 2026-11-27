@@ -1,8 +1,8 @@
 // public/sw.js
 // Service Worker para Gestão de Crédito & Finanças - PWA Offline & Auto-Update
-// Versão do Cache: v18 (Correção da abertura de Nota Promissória / Contrato)
+// Versão do Cache: v19 (Botão Excluir Contrato na aba Parcelas & Cobrança)
 
-const CACHE_NAME = 'vandomotos-fintech-v18';
+const CACHE_NAME = 'vandomotos-fintech-v19';
 
 const PRECACHE_ASSETS = [
   '/',
