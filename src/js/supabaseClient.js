@@ -103,9 +103,28 @@ export async function pushAllToSupabase(localData) {
   const client = getSupabase();
   if (!client) throw new Error('Supabase não conectado.');
 
+  const deleted = localData.deletedEntities || {};
+  const delClients = deleted.clients || {};
+  const delLoans = deleted.loans || {};
+  const delInsts = deleted.installments || {};
+  const delCashFlows = deleted.cashFlows || {};
+
+  // Filtra registros ativos respeitando tombstones de exclusão e integridade referencial
+  const activeClients = (localData.clients || []).filter(c => !delClients[c.id]);
+  const activeClientIds = new Set(activeClients.map(c => c.id));
+
+  const activeLoans = (localData.loans || []).filter(
+    l => !delLoans[l.id] && !delClients[l.clientId] && activeClientIds.has(l.clientId)
+  );
+  const activeLoanIds = new Set(activeLoans.map(l => l.id));
+
+  const activeInstallments = (localData.installments || []).filter(
+    i => !delInsts[i.id] && !delLoans[i.loanId] && !delClients[i.clientId] && activeLoanIds.has(i.loanId)
+  );
+
   // 1. Clientes
-  if (localData.clients && localData.clients.length > 0) {
-    const payloadClients = localData.clients.map(c => ({
+  if (activeClients.length > 0) {
+    const payloadClients = activeClients.map(c => ({
       id: c.id,
       name: c.name,
       cpf: c.cpf || null,
@@ -114,7 +133,7 @@ export async function pushAllToSupabase(localData) {
       notes: c.notes || null,
       credit_limit: Number(c.creditLimit || 0),
       created_at: c.createdAt || new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      updated_at: c.updatedAt || c.createdAt || new Date().toISOString()
     }));
 
     const { error: errCli } = await client.from('clients').upsert(payloadClients, { onConflict: 'id' });
@@ -122,8 +141,8 @@ export async function pushAllToSupabase(localData) {
   }
 
   // 2. Empréstimos
-  if (localData.loans && localData.loans.length > 0) {
-    const payloadLoans = localData.loans.map(l => ({
+  if (activeLoans.length > 0) {
+    const payloadLoans = activeLoans.map(l => ({
       id: l.id,
       client_id: l.clientId,
       principal: Number(l.principal || 0),
@@ -140,7 +159,7 @@ export async function pushAllToSupabase(localData) {
       notes: l.notes || '',
       status: l.status || 'active',
       created_at: l.createdAt || new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      updated_at: l.updatedAt || l.createdAt || new Date().toISOString()
     }));
 
     const { error: errLoans } = await client.from('loans').upsert(payloadLoans, { onConflict: 'id' });
@@ -148,8 +167,8 @@ export async function pushAllToSupabase(localData) {
   }
 
   // 3. Parcelas
-  if (localData.installments && localData.installments.length > 0) {
-    const payloadInsts = localData.installments.map(i => ({
+  if (activeInstallments.length > 0) {
+    const payloadInsts = activeInstallments.map(i => ({
       id: i.id,
       loan_id: i.loanId,
       client_id: i.clientId,
@@ -161,9 +180,9 @@ export async function pushAllToSupabase(localData) {
       paid_amount: Number(i.paidAmount || 0),
       paid_date: i.paidDate || null,
       status: i.status || 'pending',
-      payment_method: i.paymentMethod || null,
+      payment_method: i.paidMethod || i.paymentMethod || null,
       payment_history: i.paymentHistory || [],
-      updated_at: new Date().toISOString()
+      updated_at: i.updatedAt || i.createdAt || new Date().toISOString()
     }));
 
     // Envia em blocos para evitar limites de payload
@@ -185,9 +204,9 @@ export async function pushAllToSupabase(localData) {
     if (errSet) throw new Error(`Erro ao enviar configurações: ${errSet.message}`);
   }
 
-  // 5. Extensões (Garantias, Avalistas, Assinaturas, Bloqueios, Promessas, Fluxo de Caixa, Auditoria)
+  // 5. Extensões (Garantias, Avalistas, Assinaturas, Bloqueios, Promessas, Rolagens, Fluxo de Caixa, Auditoria, Exclusões)
   const clientExtras = {};
-  (localData.clients || []).forEach(c => {
+  activeClients.forEach(c => {
     if (c.blocked || c.blockedReason || c.referredBy) {
       clientExtras[c.id] = {
         blocked: !!c.blocked,
@@ -200,7 +219,7 @@ export async function pushAllToSupabase(localData) {
 
   const loanExtras = {};
   const attachmentsByLoan = {};
-  (localData.loans || []).forEach(l => {
+  activeLoans.forEach(l => {
     if (l.guarantee || l.guarantor || l.disbursementMethod || l.signature || l.signedAt || l.signProtocol || l.operatorName || l.settledEarlyDiscount || l.isRenegotiation) {
       loanExtras[l.id] = {
         guarantee: l.guarantee || null,
@@ -221,13 +240,27 @@ export async function pushAllToSupabase(localData) {
   });
 
   const installmentExtras = {};
-  (localData.installments || []).forEach(i => {
-    if (i.promisedDate || i.promiseNote) {
+  activeInstallments.forEach(i => {
+    if (
+      i.promisedDate ||
+      i.promiseNote ||
+      i.rolloverCount ||
+      i.rolloverInterestPaid ||
+      i.previousDueDate ||
+      i.notes ||
+      i.paidMethod ||
+      i.paymentMethod
+    ) {
       installmentExtras[i.id] = {
         promisedDate: i.promisedDate || null,
         promiseNote: i.promiseNote || '',
         promiseCreatedAt: i.promiseCreatedAt || null,
-        promiseOperator: i.promiseOperator || null
+        promiseOperator: i.promiseOperator || null,
+        rolloverCount: Number(i.rolloverCount || 0),
+        rolloverInterestPaid: Number(i.rolloverInterestPaid || 0),
+        previousDueDate: i.previousDueDate || null,
+        notes: i.notes || '',
+        paidMethod: i.paidMethod || i.paymentMethod || null
       };
     }
   });
@@ -236,25 +269,35 @@ export async function pushAllToSupabase(localData) {
     clientExtras,
     loanExtras,
     installmentExtras,
-    cashFlows: localData.cashFlows || [],
-    auditLogs: (localData.auditLogs || []).slice(0, 300)
+    cashFlows: (localData.cashFlows || []).filter(cf => !delCashFlows[cf.id]),
+    auditLogs: (localData.auditLogs || []).slice(0, 300),
+    deletedEntities: {
+      clients: delClients,
+      loans: delLoans,
+      installments: delInsts,
+      cashFlows: delCashFlows
+    }
   };
 
-  await client.from('settings').upsert({
+  const { error: errExt } = await client.from('settings').upsert({
     id: 'extensions',
     data: extensionsPayload,
     updated_at: new Date().toISOString()
   }, { onConflict: 'id' });
+  if (errExt) throw new Error(`Erro ao enviar extensões: ${errExt.message}`);
 
   if (Object.keys(attachmentsByLoan).length > 0) {
-    await client.from('settings').upsert({
+    const { error: errAtt } = await client.from('settings').upsert({
       id: 'attachments',
       data: { byLoan: attachmentsByLoan },
       updated_at: new Date().toISOString()
     }, { onConflict: 'id' });
+    if (errAtt) throw new Error(`Erro ao enviar anexos: ${errAtt.message}`);
+  } else {
+    await client.from('settings').delete().eq('id', 'attachments');
   }
 
-  return { success: true, count: { clients: localData.clients?.length || 0, loans: localData.loans?.length || 0, installments: localData.installments?.length || 0 } };
+  return { success: true, count: { clients: activeClients.length, loans: activeLoans.length, installments: activeInstallments.length } };
 }
 
 /**
@@ -294,6 +337,7 @@ export async function pullAllFromSupabase() {
       notes: c.notes || '',
       creditLimit: Number(c.credit_limit || 0),
       createdAt: c.created_at,
+      updatedAt: c.updated_at || c.created_at,
       blocked: !!ex.blocked,
       blockedReason: ex.blockedReason || '',
       blockedAt: ex.blockedAt || null,
@@ -320,6 +364,7 @@ export async function pullAllFromSupabase() {
       notes: l.notes || '',
       status: l.status || 'active',
       createdAt: l.created_at,
+      updatedAt: l.updated_at || l.created_at,
       guarantee: ex.guarantee || null,
       guarantor: ex.guarantor || null,
       disbursementMethod: ex.disbursementMethod || 'PIX',
@@ -336,24 +381,32 @@ export async function pullAllFromSupabase() {
 
   const installments = (resInsts.data || []).map(i => {
     const ex = (extData.installmentExtras && extData.installmentExtras[i.id]) || {};
+    const method = i.payment_method || ex.paidMethod || null;
     return {
       id: i.id,
       loanId: i.loan_id,
       clientId: i.client_id,
       number: Number(i.number || 1),
       dueDate: i.due_date,
+      previousDueDate: ex.previousDueDate || null,
       installmentAmount: Number(i.installment_amount || 0),
       amortizationAmount: Number(i.amortization_amount || 0),
       interestAmount: Number(i.interest_amount || 0),
       paidAmount: Number(i.paid_amount || 0),
       paidDate: i.paid_date || null,
       status: i.status || 'pending',
-      paymentMethod: i.payment_method || null,
+      paidMethod: method,
+      paymentMethod: method,
       paymentHistory: i.payment_history || [],
+      notes: ex.notes || '',
+      rolloverCount: Number(ex.rolloverCount || 0),
+      rolloverInterestPaid: Number(ex.rolloverInterestPaid || 0),
       promisedDate: ex.promisedDate || null,
       promiseNote: ex.promiseNote || '',
       promiseCreatedAt: ex.promiseCreatedAt || null,
-      promiseOperator: ex.promiseOperator || null
+      promiseOperator: ex.promiseOperator || null,
+      createdAt: i.created_at,
+      updatedAt: i.updated_at || i.created_at
     };
   });
 
@@ -368,7 +421,8 @@ export async function pullAllFromSupabase() {
     installments,
     settings,
     cashFlows: extData.cashFlows || [],
-    auditLogs: extData.auditLogs || []
+    auditLogs: extData.auditLogs || [],
+    deletedEntities: extData.deletedEntities || { clients: {}, loans: {}, installments: {}, cashFlows: {} }
   };
 }
 
@@ -410,14 +464,14 @@ export async function deleteClientFromSupabase(clientId) {
   const client = getSupabase();
   if (!client || !clientId) return;
 
-  try {
-    await client.from('installments').delete().eq('client_id', clientId);
-    await client.from('loans').delete().eq('client_id', clientId);
-    const { error } = await client.from('clients').delete().eq('id', clientId);
-    if (error) console.error('Erro ao excluir cliente no Supabase:', error);
-  } catch (err) {
-    console.error('Falha na exclusão de cliente no Supabase:', err);
-  }
+  const { error: errInst } = await client.from('installments').delete().eq('client_id', clientId);
+  if (errInst) throw new Error(`Erro ao excluir parcelas do cliente no Supabase: ${errInst.message}`);
+
+  const { error: errLoans } = await client.from('loans').delete().eq('client_id', clientId);
+  if (errLoans) throw new Error(`Erro ao excluir empréstimos do cliente no Supabase: ${errLoans.message}`);
+
+  const { error: errCli } = await client.from('clients').delete().eq('id', clientId);
+  if (errCli) throw new Error(`Erro ao excluir cliente no Supabase: ${errCli.message}`);
 }
 
 /**
@@ -427,13 +481,11 @@ export async function deleteLoanFromSupabase(loanId) {
   const client = getSupabase();
   if (!client || !loanId) return;
 
-  try {
-    await client.from('installments').delete().eq('loan_id', loanId);
-    const { error } = await client.from('loans').delete().eq('id', loanId);
-    if (error) console.error('Erro ao excluir empréstimo no Supabase:', error);
-  } catch (err) {
-    console.error('Falha na exclusão de empréstimo no Supabase:', err);
-  }
+  const { error: errInst } = await client.from('installments').delete().eq('loan_id', loanId);
+  if (errInst) throw new Error(`Erro ao excluir parcelas do contrato no Supabase: ${errInst.message}`);
+
+  const { error: errLoan } = await client.from('loans').delete().eq('id', loanId);
+  if (errLoan) throw new Error(`Erro ao excluir contrato no Supabase: ${errLoan.message}`);
 }
 
 /**

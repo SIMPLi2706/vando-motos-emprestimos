@@ -741,9 +741,9 @@ export function renderLoans(options = {}) {
               label: 'Excluir Contrato',
               description: 'Remover o empréstimo e todas as parcelas',
               danger: true,
-              onClick: () => {
+              onClick: async () => {
                 if (confirm('Deseja realmente excluir este empréstimo e todas as parcelas vinculadas?')) {
-                  state.deleteLoan(loanId);
+                  await state.deleteLoan(loanId);
                   showToast('Empréstimo excluído com sucesso.');
                   window.refreshCurrentTab();
                 }

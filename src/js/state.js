@@ -33,12 +33,60 @@ class StateManager {
       installments: [],
       cashFlows: [],
       auditLogs: [],
+      deletedEntities: { clients: {}, loans: {}, installments: {}, cashFlows: {} },
+      lastSyncedAt: null,
       settings: { ...DEFAULT_SETTINGS }
     };
     this.listeners = [];
+    this.syncListeners = [];
     this.isSyncing = false;
+    this._pendingPush = false;
+    this._needsRetryPush = false;
+    this._pushPromise = null;
+    this._syncPromise = null;
     this.load();
     this.initSupabaseSync();
+  }
+
+  _ensureDeletedStructure() {
+    if (!this.data.deletedEntities || typeof this.data.deletedEntities !== 'object') {
+      this.data.deletedEntities = { clients: {}, loans: {}, installments: {}, cashFlows: {} };
+    }
+    for (const kind of ['clients', 'loans', 'installments', 'cashFlows']) {
+      if (!this.data.deletedEntities[kind] || typeof this.data.deletedEntities[kind] !== 'object') {
+        this.data.deletedEntities[kind] = {};
+      }
+    }
+    return this.data.deletedEntities;
+  }
+
+  _markDeleted(kind, id, deletedAt = new Date().toISOString()) {
+    if (!id) return;
+    const del = this._ensureDeletedStructure();
+    del[kind][id] = deletedAt;
+    const entries = Object.entries(del[kind]);
+    if (entries.length > 500) {
+      entries.sort((a, b) => (a[1] > b[1] ? 1 : -1));
+      del[kind] = Object.fromEntries(entries.slice(-500));
+    }
+  }
+
+  _mergeDeletedEntities(localDel = {}, remoteDel = {}) {
+    const merged = { clients: {}, loans: {}, installments: {}, cashFlows: {} };
+    for (const kind of ['clients', 'loans', 'installments', 'cashFlows']) {
+      const map = { ...(remoteDel[kind] || {}) };
+      for (const [id, ts] of Object.entries(localDel[kind] || {})) {
+        if (!map[id] || ts > map[id]) map[id] = ts;
+      }
+      const entries = Object.entries(map);
+      if (entries.length > 500) {
+        entries.sort((a, b) => (a[1] > b[1] ? 1 : -1));
+        merged[kind] = Object.fromEntries(entries.slice(-500));
+      } else {
+        merged[kind] = map;
+      }
+    }
+    return merged;
   }
 
   getActiveOperatorInfo() {
@@ -70,20 +118,18 @@ class StateManager {
 
   initSupabaseSync() {
     if (isSupabaseConfigured()) {
-      // Aguarda 2s antes do sync inicial para não sobrescrever dados locais logo após inicializar
       this._lastLocalSave = Date.now();
       setTimeout(() => {
         this.syncFromSupabase().catch(err => {
           console.warn('Sincronização inicial com Supabase:', err.message || err);
         });
-      }, 2000);
+      }, 800);
 
       setupRealtimeSync(() => {
-        // Debounce: ignora realtime sync por 5s após qualquer save local
-        // para evitar race condition (edit local -> supabase push -> realtime sobrescreve)
+        // Ignora ecos do próprio push local ou quando há alterações locais aguardando envio
         const timeSinceLastSave = Date.now() - (this._lastLocalSave || 0);
-        if (timeSinceLastSave < 5000) {
-          console.log('Realtime sync ignorado (edição local recente, aguarde...)');
+        if (this._pushPromise || this._pendingPush || timeSinceLastSave < 5000) {
+          console.log('Realtime sync ignorado (edição/envio local recente)');
           return;
         }
         console.log('Atualização em tempo real recebida do Supabase, sincronizando...');
@@ -92,124 +138,280 @@ class StateManager {
     }
   }
 
-  async syncFromSupabase() {
-    if (!isSupabaseConfigured() || this.isSyncing) return;
-    this.isSyncing = true;
-    try {
-      const remote = await pullAllFromSupabase();
+  onCloudSync(listener) {
+    this.syncListeners.push(listener);
+    return () => {
+      this.syncListeners = this.syncListeners.filter(l => l !== listener);
+    };
+  }
 
-      const demoNames = ['BRUNO VASQUEZ CASTRO', 'Carlos Silva Santos', 'Mariana Souza Oliveira', 'Roberto Ferreira Dias'];
+  _notifySyncListeners() {
+    for (const listener of this.syncListeners) {
+      try {
+        listener(this.data);
+      } catch (e) {}
+    }
+  }
 
-      // Filtra e descarta qualquer registro fictício que venha da nuvem
-      if (remote.clients && remote.clients.length > 0) {
-        remote.clients = remote.clients.filter(c => !demoNames.includes(c.name));
-        remote.loans = (remote.loans || []).filter(l => remote.clients.some(c => c.id === l.clientId));
-        remote.installments = (remote.installments || []).filter(i => remote.clients.some(c => c.id === i.clientId));
-      }
+  _flushPushQueue() {
+    if (!isSupabaseConfigured()) return Promise.resolve();
+    if (this._pushPromise) return this._pushPromise;
 
-      const isRemoteEmpty = (!remote.clients || remote.clients.length === 0);
-
-      // Filtra e descarta qualquer registro fictício local
-      if (this.data.clients && this.data.clients.length > 0) {
-        this.data.clients = this.data.clients.filter(c => !demoNames.includes(c.name));
-        this.data.loans = (this.data.loans || []).filter(l => this.data.clients.some(c => c.id === l.clientId));
-        this.data.installments = (this.data.installments || []).filter(i => this.data.clients.some(c => c.id === i.clientId));
-      }
-
-      // Se a nuvem estiver vazia e os dados locais estiverem vazios:
-      if (isRemoteEmpty && (!this.data.clients || this.data.clients.length === 0)) {
-        this.data.clients = [];
-        this.data.loans = [];
-        this.data.installments = [];
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
-        this.notify();
-        return;
-      }
-
-      // Se a nuvem estiver vazia, mas tivermos dados locais REAIS criados pelo usuário, envia para a nuvem
-      if (isRemoteEmpty && this.data.clients.length > 0) {
-        console.log('Enviando dados reais do usuário para a nuvem...');
-        await pushAllToSupabase(this.data);
-        return;
-      }
-
-      // Merge inteligente: para cada registro, mantém o mais recente (local vs remoto) por updatedAt
-      // Isso evita race condition onde o realtime sobrescreve edições locais ainda não propagadas para a nuvem
-
-      // Helper: retorna o mais recente entre dois registros com base em updatedAt
-      const newerRecord = (local, remote) => {
-        if (!local) return remote;
-        if (!remote) return local;
-        const tLocal = new Date(local.updatedAt || local.createdAt || 0).getTime();
-        const tRemote = new Date(remote.updatedAt || remote.createdAt || 0).getTime();
-        return tRemote > tLocal ? remote : local;
-      };
-
-      // Clientes: preferência remota para novos registros, local para edições recentes
-      const localClientMap = Object.fromEntries((this.data.clients || []).map(c => [c.id, c]));
-      const remoteClients = remote.clients || [];
-      this.data.clients = [
-        ...remoteClients.map(rc => newerRecord(localClientMap[rc.id], rc)),
-        ...(this.data.clients || []).filter(lc => !remoteClients.some(rc => rc.id === lc.id))
-      ];
-
-      // Empréstimos: merge por updatedAt
-      const localLoanMap = Object.fromEntries((this.data.loans || []).map(l => [l.id, l]));
-      const remoteLoans = remote.loans || [];
-      this.data.loans = [
-        ...remoteLoans.map(rl => {
-          const merged = newerRecord(localLoanMap[rl.id], rl);
-          // Preserva assinatura do localStorage se não vier da nuvem
-          if (!merged.signature) {
-            try {
-              const savedSig = localStorage.getItem(`vando_signed_${merged.id}`);
-              if (savedSig) {
-                const parsedSig = JSON.parse(savedSig);
-                merged.signature = parsedSig;
-                merged.signedAt = parsedSig.timestamp;
-                merged.signProtocol = parsedSig.protocol;
-              }
-            } catch (e) {}
+    this._pushPromise = (async () => {
+      try {
+        while (this._pendingPush || this._needsRetryPush) {
+          if (this._syncPromise) {
+            await this._syncPromise.catch(() => {});
           }
-          return merged;
-        }),
-        ...(this.data.loans || []).filter(ll => !remoteLoans.some(rl => rl.id === ll.id))
-      ];
+          this._pendingPush = false;
+          this._needsRetryPush = false;
+          this._lastLocalSave = Date.now();
+          try {
+            await pushAllToSupabase(this.data);
+            this._lastLocalSave = Date.now();
+          } catch (err) {
+            this._needsRetryPush = true;
+            console.warn('Erro ao enviar alteração para o Supabase:', err.message || err);
+            break;
+          }
+        }
+      } finally {
+        this._pushPromise = null;
+      }
+    })();
 
-      // Parcelas: merge por updatedAt — crítico para não perder edições locais
-      const localInstMap = Object.fromEntries((this.data.installments || []).map(i => [i.id, i]));
-      const remoteInsts = remote.installments || [];
-      this.data.installments = [
-        ...remoteInsts.map(ri => newerRecord(localInstMap[ri.id], ri)),
-        ...(this.data.installments || []).filter(li => !remoteInsts.some(ri => ri.id === li.id))
-      ];
+    return this._pushPromise;
+  }
 
-      this.data.cashFlows = remote.cashFlows || this.data.cashFlows || [];
-      this.data.auditLogs = remote.auditLogs || this.data.auditLogs || [];
-      if (remote.settings) {
-        this.data.settings = {
-          ...DEFAULT_SETTINGS,
-          ...this.data.settings,
-          ...remote.settings,
-          whatsappTemplates: {
-            ...DEFAULT_WHATSAPP_STAGE_TEMPLATES,
-            ...(remote.settings.whatsappTemplates || {})
+  async syncFromSupabase() {
+    if (!isSupabaseConfigured()) return;
+    if (this._syncPromise) return this._syncPromise;
+
+    this._syncPromise = (async () => {
+      // Se há alterações locais pendentes de envio, garante o envio antes de puxar
+      if (this._pushPromise) {
+        await this._pushPromise.catch(() => {});
+      }
+      if (this._pendingPush || this._needsRetryPush) {
+        await this._flushPushQueue();
+      }
+
+      this.isSyncing = true;
+      try {
+        const remote = await pullAllFromSupabase();
+
+        const demoNames = ['BRUNO VASQUEZ CASTRO', 'Carlos Silva Santos', 'Mariana Souza Oliveira', 'Roberto Ferreira Dias'];
+        const mergedDeleted = this._mergeDeletedEntities(this.data.deletedEntities, remote.deletedEntities);
+        this.data.deletedEntities = mergedDeleted;
+
+        const delClients = mergedDeleted.clients || {};
+        const delLoans = mergedDeleted.loans || {};
+        const delInsts = mergedDeleted.installments || {};
+        const delCashFlows = mergedDeleted.cashFlows || {};
+
+        // Filtra registros fictícios e excluídos (tombstones) dos dados remotos
+        remote.clients = (remote.clients || []).filter(c => !demoNames.includes(c.name) && !delClients[c.id]);
+        const remoteClientIds = new Set(remote.clients.map(c => c.id));
+        remote.loans = (remote.loans || []).filter(l => !delLoans[l.id] && !delClients[l.clientId] && remoteClientIds.has(l.clientId));
+        const remoteLoanIds = new Set(remote.loans.map(l => l.id));
+        remote.installments = (remote.installments || []).filter(i => !delInsts[i.id] && !delLoans[i.loanId] && !delClients[i.clientId] && remoteLoanIds.has(i.loanId));
+
+        // Filtra registros fictícios e excluídos dos dados locais
+        this.data.clients = (this.data.clients || []).filter(c => !demoNames.includes(c.name) && !delClients[c.id]);
+        const localClientIds = new Set(this.data.clients.map(c => c.id));
+        this.data.loans = (this.data.loans || []).filter(l => !delLoans[l.id] && !delClients[l.clientId] && localClientIds.has(l.clientId));
+        const localLoanIds = new Set(this.data.loans.map(l => l.id));
+        this.data.installments = (this.data.installments || []).filter(i => !delInsts[i.id] && !delLoans[i.loanId] && !delClients[i.clientId] && localLoanIds.has(i.loanId));
+
+        const isRemoteEmpty = remote.clients.length === 0;
+
+        const mergeAuxiliaryData = () => {
+          const cfMap = new Map();
+          (this.data.cashFlows || []).forEach(cf => {
+            if (!delCashFlows[cf.id]) cfMap.set(cf.id, cf);
+          });
+          (remote.cashFlows || []).forEach(cf => {
+            if (!delCashFlows[cf.id]) cfMap.set(cf.id, cf);
+          });
+          this.data.cashFlows = Array.from(cfMap.values()).sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+
+          const audMap = new Map();
+          [...(remote.auditLogs || []), ...(this.data.auditLogs || [])].forEach(a => {
+            if (a && a.id && !audMap.has(a.id)) audMap.set(a.id, a);
+          });
+          this.data.auditLogs = Array.from(audMap.values())
+            .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')))
+            .slice(0, 500);
+
+          if (remote.settings) {
+            this.data.settings = {
+              ...DEFAULT_SETTINGS,
+              ...this.data.settings,
+              ...remote.settings,
+              whatsappTemplates: {
+                ...DEFAULT_WHATSAPP_STAGE_TEMPLATES,
+                ...(remote.settings.whatsappTemplates || {})
+              }
+            };
           }
         };
-      }
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
-      this.notify();
-    } catch (err) {
-      console.warn('Erro ao sincronizar com Supabase:', err);
-    } finally {
-      this.isSyncing = false;
-    }
+        // Se a nuvem estiver vazia e os dados locais estiverem vazios:
+        if (isRemoteEmpty && this.data.clients.length === 0) {
+          this.data.clients = [];
+          this.data.loans = [];
+          this.data.installments = [];
+          mergeAuxiliaryData();
+          this.data.lastSyncedAt = new Date().toISOString();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+          this.notify();
+          this._notifySyncListeners();
+          return;
+        }
+
+        // Se a nuvem estiver vazia, mas tivermos dados locais REAIS criados pelo usuário, envia para a nuvem
+        if (isRemoteEmpty && this.data.clients.length > 0) {
+          console.log('Enviando dados reais do usuário para a nuvem...');
+          this._lastLocalSave = Date.now();
+          await pushAllToSupabase(this.data);
+          this._lastLocalSave = Date.now();
+          this.data.lastSyncedAt = new Date().toISOString();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+          return;
+        }
+
+        // Merge inteligente: para cada registro, mantém o mais recente (local vs remoto) por updatedAt
+        const newerRecord = (local, remoteRec) => {
+          if (!local) return remoteRec;
+          if (!remoteRec) return local;
+          const tLocal = new Date(local.updatedAt || local.createdAt || 0).getTime();
+          const tRemote = new Date(remoteRec.updatedAt || remoteRec.createdAt || 0).getTime();
+          return tRemote > tLocal ? remoteRec : local;
+        };
+
+        const prevSyncMs = this.data.lastSyncedAt ? new Date(this.data.lastSyncedAt).getTime() : 0;
+        const shouldKeepLocalOnly = (rec) => {
+          if (!prevSyncMs) return true; // Primeira sincronização após atualização: preserva offline local não tombstonado
+          const tRec = new Date(rec.updatedAt || rec.createdAt || 0).getTime();
+          return tRec > prevSyncMs;
+        };
+
+        let hasUnsyncedLocal = false;
+
+        // Clientes: merge por updatedAt
+        const localClientMap = Object.fromEntries((this.data.clients || []).map(c => [c.id, c]));
+        const remoteClientMap = Object.fromEntries(remote.clients.map(c => [c.id, c]));
+        const localOnlyClients = (this.data.clients || []).filter(lc => !remoteClientMap[lc.id] && shouldKeepLocalOnly(lc));
+        if (localOnlyClients.length > 0) hasUnsyncedLocal = true;
+        this.data.clients = [
+          ...remote.clients.map(rc => newerRecord(localClientMap[rc.id], rc)),
+          ...localOnlyClients
+        ];
+
+        // Empréstimos: merge por updatedAt
+        const mergedClientIds = new Set(this.data.clients.map(c => c.id));
+        const localLoanMap = Object.fromEntries((this.data.loans || []).map(l => [l.id, l]));
+        const remoteLoanMap = Object.fromEntries(remote.loans.map(l => [l.id, l]));
+        const localOnlyLoans = (this.data.loans || []).filter(
+          ll => !remoteLoanMap[ll.id] && mergedClientIds.has(ll.clientId) && shouldKeepLocalOnly(ll)
+        );
+        if (localOnlyLoans.length > 0) hasUnsyncedLocal = true;
+        this.data.loans = [
+          ...remote.loans.map(rl => {
+            const merged = newerRecord(localLoanMap[rl.id], rl);
+            if (!merged.signature) {
+              try {
+                const savedSig = localStorage.getItem(`vando_signed_${merged.id}`);
+                if (savedSig) {
+                  const parsedSig = JSON.parse(savedSig);
+                  merged.signature = parsedSig;
+                  merged.signedAt = parsedSig.timestamp;
+                  merged.signProtocol = parsedSig.protocol;
+                }
+              } catch (e) {}
+            }
+            return merged;
+          }),
+          ...localOnlyLoans
+        ];
+
+        // Parcelas: merge por updatedAt — crítico para não perder baixas ou edições locais
+        const mergedLoanIds = new Set(this.data.loans.map(l => l.id));
+        const localInstMap = Object.fromEntries((this.data.installments || []).map(i => [i.id, i]));
+        const remoteInstMap = Object.fromEntries(remote.installments.map(i => [i.id, i]));
+        const localOnlyInsts = (this.data.installments || []).filter(
+          li => !remoteInstMap[li.id] && mergedLoanIds.has(li.loanId) && shouldKeepLocalOnly(li)
+        );
+        if (localOnlyInsts.length > 0) hasUnsyncedLocal = true;
+        this.data.installments = [
+          ...remote.installments.map(ri => newerRecord(localInstMap[ri.id], ri)),
+          ...localOnlyInsts
+        ];
+
+        mergeAuxiliaryData();
+
+        // Verifica se alguma edição local venceu a versão remota (precisa ser re-enviada)
+        for (const rc of remote.clients) {
+          const lc = localClientMap[rc.id];
+          if (lc && new Date(lc.updatedAt || lc.createdAt || 0).getTime() > new Date(rc.updatedAt || rc.createdAt || 0).getTime()) {
+            hasUnsyncedLocal = true;
+            break;
+          }
+        }
+        if (!hasUnsyncedLocal) {
+          for (const rl of remote.loans) {
+            const ll = localLoanMap[rl.id];
+            if (ll && new Date(ll.updatedAt || ll.createdAt || 0).getTime() > new Date(rl.updatedAt || rl.createdAt || 0).getTime()) {
+              hasUnsyncedLocal = true;
+              break;
+            }
+          }
+        }
+        if (!hasUnsyncedLocal) {
+          for (const ri of remote.installments) {
+            const li = localInstMap[ri.id];
+            if (li && new Date(li.updatedAt || li.createdAt || 0).getTime() > new Date(ri.updatedAt || ri.createdAt || 0).getTime()) {
+              hasUnsyncedLocal = true;
+              break;
+            }
+          }
+        }
+
+        this.data.lastSyncedAt = new Date().toISOString();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+        this.notify();
+        this._notifySyncListeners();
+
+        if (hasUnsyncedLocal) {
+          this._pendingPush = true;
+          this._flushPushQueue();
+        }
+      } catch (err) {
+        console.warn('Erro ao sincronizar com Supabase:', err);
+      } finally {
+        this.isSyncing = false;
+        this._syncPromise = null;
+      }
+    })();
+
+    return this._syncPromise;
   }
 
   async syncToSupabase() {
     if (!isSupabaseConfigured()) throw new Error('Supabase não está configurado.');
-    return await pushAllToSupabase(this.data);
+    this._lastLocalSave = Date.now();
+    const res = await pushAllToSupabase(this.data);
+    this._lastLocalSave = Date.now();
+    return res;
+  }
+
+  persistLocalOnly() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+      this.notify();
+    } catch (err) {
+      console.error('Erro ao salvar dados localmente:', err);
+    }
   }
 
   load() {
@@ -245,6 +447,7 @@ class StateManager {
         this.data.installments = this.data.installments || [];
         this.data.cashFlows = this.data.cashFlows || [];
         this.data.auditLogs = this.data.auditLogs || [];
+        this._ensureDeletedStructure();
 
         const demoNames = ['BRUNO VASQUEZ CASTRO', 'Carlos Silva Santos', 'Mariana Souza Oliveira', 'Roberto Ferreira Dias'];
         if (this.data.clients.some(c => demoNames.includes(c.name))) {
@@ -276,7 +479,8 @@ class StateManager {
           });
         }
 
-        this.save();
+        // IMPORTANTE: Nunca empurra dados do LocalStorage para a nuvem no load() antes de sincronizar!
+        this.persistLocalOnly();
       } else {
         // NUNCA carrega dados fictícios automaticamente. O sistema inicia sempre limpo.
         this.data = {
@@ -285,9 +489,11 @@ class StateManager {
           installments: [],
           cashFlows: [],
           auditLogs: [],
+          deletedEntities: { clients: {}, loans: {}, installments: {}, cashFlows: {} },
+          lastSyncedAt: null,
           settings: { ...DEFAULT_SETTINGS }
         };
-        this.save();
+        this.persistLocalOnly();
       }
     } catch (err) {
       console.error('Erro ao carregar dados do LocalStorage:', err);
@@ -297,6 +503,8 @@ class StateManager {
         installments: [],
         cashFlows: [],
         auditLogs: [],
+        deletedEntities: { clients: {}, loans: {}, installments: {}, cashFlows: {} },
+        lastSyncedAt: null,
         settings: { ...DEFAULT_SETTINGS }
       };
     }
@@ -308,11 +516,10 @@ class StateManager {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
       this.notify();
 
-      // Sincroniza em segundo plano se a nuvem estiver configurada
-      if (isSupabaseConfigured() && !this.isSyncing) {
-        pushAllToSupabase(this.data).catch(err => {
-          console.warn('Erro ao enviar alteração para o Supabase:', err.message || err);
-        });
+      // Enfileira envio em segundo plano (nunca perde alterações mesmo durante syncFromSupabase)
+      if (isSupabaseConfigured()) {
+        this._pendingPush = true;
+        this._flushPushQueue();
       }
     } catch (err) {
       console.error('Erro ao salvar dados no LocalStorage:', err);
@@ -344,17 +551,19 @@ class StateManager {
   saveClient(client) {
     localStorage.removeItem('vandomotos_wiped');
     const wasNew = !client.id;
+    const nowIso = new Date().toISOString();
     let prevBlocked = false;
     if (wasNew) {
       client.id = generateId('cli');
-      client.createdAt = new Date().toISOString();
+      client.createdAt = nowIso;
+      client.updatedAt = nowIso;
       this.data.clients.unshift(client);
       this.logAudit('CREATE_CLIENT', `Cliente cadastrado: ${client.name}`, 'client', client.id);
     } else {
       const idx = this.data.clients.findIndex(c => c.id === client.id);
       if (idx !== -1) {
         prevBlocked = !!this.data.clients[idx].blocked;
-        this.data.clients[idx] = { ...this.data.clients[idx], ...client };
+        this.data.clients[idx] = { ...this.data.clients[idx], ...client, updatedAt: nowIso };
         if (client.blocked !== undefined && client.blocked !== prevBlocked) {
           this.logAudit(
             client.blocked ? 'BLOCK_CLIENT' : 'UNBLOCK_CLIENT',
@@ -487,20 +696,33 @@ class StateManager {
       throw new Error('Não é possível excluir um cliente com empréstimos ativos.');
     }
 
+    const nowIso = new Date().toISOString();
+    this._markDeleted('clients', id, nowIso);
+
     if (cascade) {
       const loanIds = this.data.loans.filter(l => l.clientId === id).map(l => l.id);
+      loanIds.forEach(lid => this._markDeleted('loans', lid, nowIso));
+      this.data.installments
+        .filter(i => i.clientId === id || loanIds.includes(i.loanId))
+        .forEach(i => this._markDeleted('installments', i.id, nowIso));
+
       this.data.loans = this.data.loans.filter(l => l.clientId !== id);
       this.data.installments = this.data.installments.filter(i => i.clientId !== id && !loanIds.includes(i.loanId));
     }
 
     this.data.clients = this.data.clients.filter(c => c.id !== id);
     this.logAudit('DELETE_CLIENT', `Cliente excluído: ${client ? client.name : id}`, 'client', id);
-    this.save();
+
+    this._lastLocalSave = Date.now();
+    this.persistLocalOnly();
 
     if (isSupabaseConfigured()) {
+      if (this._pushPromise) await this._pushPromise.catch(() => {});
       await deleteClientFromSupabase(id).catch(err => {
         console.warn('Erro ao excluir cliente no Supabase:', err);
       });
+      this._pendingPush = true;
+      await this._flushPushQueue();
     }
   }
 
@@ -522,6 +744,7 @@ class StateManager {
     }
 
     const loanId = generateId('loan');
+    const nowIso = new Date().toISOString();
     const scheduleResult = calculateAmortizationSchedule({
       principal: loanData.principal,
       interestRate: loanData.interestRate,
@@ -554,7 +777,8 @@ class StateManager {
       attachments: [],
       operatorId: op.id,
       operatorName: op.name,
-      createdAt: new Date().toISOString()
+      createdAt: nowIso,
+      updatedAt: nowIso
     };
 
     // Cria as parcelas
@@ -570,7 +794,9 @@ class StateManager {
       paidAmount: 0,
       paidDate: null,
       status: 'pending', // 'pending', 'paid', 'partial'
-      paymentHistory: []
+      paymentHistory: [],
+      createdAt: nowIso,
+      updatedAt: nowIso
     }));
 
     this.data.loans.unshift(newLoan);
@@ -589,21 +815,15 @@ class StateManager {
     const loan = this.getLoanById(id);
     if (!loan) return null;
 
-    Object.assign(loan, updates);
+    Object.assign(loan, updates, { updatedAt: new Date().toISOString() });
     this.save();
-
-    if (isSupabaseConfigured()) {
-      pushAllToSupabase(this.data).catch(err => {
-        console.warn('Erro ao atualizar empréstimo no Supabase:', err);
-      });
-    }
-    this.notify();
     return loan;
   }
 
   updateLoanDetails(loanId, { notes, penaltyRate, dailyInterestRate, disbursementMethod, guarantee, guarantor, installmentDates = {} }) {
     const loan = this.getLoanById(loanId);
     if (!loan) throw new Error('Contrato não encontrado.');
+    const nowIso = new Date().toISOString();
 
     if (notes !== undefined) loan.notes = notes;
     if (penaltyRate !== undefined) loan.penaltyRate = Number(penaltyRate);
@@ -611,6 +831,7 @@ class StateManager {
     if (disbursementMethod !== undefined) loan.disbursementMethod = disbursementMethod;
     if (guarantee !== undefined) loan.guarantee = guarantee;
     if (guarantor !== undefined) loan.guarantor = guarantor;
+    loan.updatedAt = nowIso;
 
     let updatedDatesCount = 0;
     Object.entries(installmentDates).forEach(([instId, newDue]) => {
@@ -618,6 +839,7 @@ class StateManager {
       if (inst && inst.loanId === loanId && inst.status !== 'paid' && newDue && inst.dueDate !== newDue) {
         inst.previousDueDate = inst.dueDate;
         inst.dueDate = newDue;
+        inst.updatedAt = nowIso;
         updatedDatesCount++;
       }
     });
@@ -643,6 +865,7 @@ class StateManager {
 
     if (openInsts.length === 0) throw new Error('Este contrato já não possui parcelas pendentes.');
 
+    const nowIso = new Date().toISOString();
     const totalRemaining = openInsts.reduce((acc, i) => acc + Math.max(0, Number(i.installmentAmount) - Number(i.paidAmount || 0)), 0);
     const appliedDiscount = Math.min(Math.max(0, Number(discount || 0)), totalRemaining);
     let remainingDiscount = appliedDiscount;
@@ -682,12 +905,16 @@ class StateManager {
       inst.paymentHistory.push(receipt);
       inst.status = 'paid';
       inst.paidDate = paymentDate;
+      inst.paidMethod = paymentMethod;
+      inst.paymentMethod = paymentMethod;
       inst.promisedDate = null;
       inst.promiseNote = '';
+      inst.updatedAt = nowIso;
     });
 
     loan.status = 'paid';
     loan.settledEarlyDiscount = (Number(loan.settledEarlyDiscount || 0)) + appliedDiscount;
+    loan.updatedAt = nowIso;
 
     const client = this.getClientById(loan.clientId);
     this.logAudit(
@@ -707,15 +934,17 @@ class StateManager {
     if (loan.attachments.length >= 8) {
       throw new Error('Limite máximo de 8 anexos por contrato atingido.');
     }
+    const nowIso = new Date().toISOString();
     const item = {
       id: generateId('att'),
       category: attachment.category || 'Comprovante PIX',
       caption: attachment.caption || '',
       dataUrl: attachment.dataUrl,
       sizeKB: attachment.sizeKB || 0,
-      createdAt: new Date().toISOString()
+      createdAt: nowIso
     };
     loan.attachments.unshift(item);
+    loan.updatedAt = nowIso;
     this.logAudit('ADD_ATTACHMENT', `Anexo (${item.category}) adicionado ao contrato ${loanId}`, 'loan', loanId);
     this.save();
     return item;
@@ -725,6 +954,7 @@ class StateManager {
     const loan = this.getLoanById(loanId);
     if (!loan) return;
     loan.attachments = (loan.attachments || []).filter(a => a.id !== attachmentId);
+    loan.updatedAt = new Date().toISOString();
     this.logAudit('REMOVE_ATTACHMENT', `Anexo removido do contrato ${loanId}`, 'loan', loanId);
     this.save();
   }
@@ -733,30 +963,58 @@ class StateManager {
     const inst = this.getInstallmentById(id);
     if (!inst) return null;
 
-    Object.assign(inst, updates, { updatedAt: new Date().toISOString() });
-    this.save();
-
-    if (isSupabaseConfigured()) {
-      pushAllToSupabase(this.data).catch(err => {
-        console.warn('Erro ao atualizar parcela no Supabase:', err);
-      });
+    const nowIso = new Date().toISOString();
+    const normalizedUpdates = { ...updates };
+    if (normalizedUpdates.paidMethod !== undefined && normalizedUpdates.paymentMethod === undefined) {
+      normalizedUpdates.paymentMethod = normalizedUpdates.paidMethod;
+    } else if (normalizedUpdates.paymentMethod !== undefined && normalizedUpdates.paidMethod === undefined) {
+      normalizedUpdates.paidMethod = normalizedUpdates.paymentMethod;
     }
-    this.notify();
+
+    Object.assign(inst, normalizedUpdates, { updatedAt: nowIso });
+
+    // Atualiza status do contrato pai caso todas as parcelas tenham sido quitadas ou reabertas
+    const loan = this.getLoanById(inst.loanId);
+    if (loan) {
+      const loanInstallments = this.data.installments.filter(i => i.loanId === inst.loanId);
+      const allPaid = loanInstallments.length > 0 && loanInstallments.every(i => i.status === 'paid');
+      if (allPaid && loan.status !== 'paid') {
+        loan.status = 'paid';
+        loan.updatedAt = nowIso;
+      } else if (!allPaid && loan.status === 'paid') {
+        loan.status = 'active';
+        loan.updatedAt = nowIso;
+      }
+    }
+
+    this.save();
     return inst;
   }
 
   async deleteLoan(id) {
     const loan = this.getLoanById(id);
     const client = loan ? this.getClientById(loan.clientId) : null;
+    const nowIso = new Date().toISOString();
+
+    this._markDeleted('loans', id, nowIso);
+    this.data.installments
+      .filter(i => i.loanId === id)
+      .forEach(i => this._markDeleted('installments', i.id, nowIso));
+
     this.data.loans = this.data.loans.filter(l => l.id !== id);
     this.data.installments = this.data.installments.filter(i => i.loanId !== id);
     this.logAudit('DELETE_LOAN', `Contrato excluído (${client ? client.name : id} • ${loan ? formatBRL(loan.principal) : ''})`, 'loan', id);
-    this.save();
+
+    this._lastLocalSave = Date.now();
+    this.persistLocalOnly();
 
     if (isSupabaseConfigured()) {
+      if (this._pushPromise) await this._pushPromise.catch(() => {});
       await deleteLoanFromSupabase(id).catch(err => {
         console.warn('Erro ao excluir empréstimo no Supabase:', err);
       });
+      this._pendingPush = true;
+      await this._flushPushQueue();
     }
   }
 
@@ -765,8 +1023,10 @@ class StateManager {
     this.data.loans = [];
     this.data.installments = [];
     this.data.cashFlows = [];
+    this.data.deletedEntities = { clients: {}, loans: {}, installments: {}, cashFlows: {} };
     this.logAudit('WIPE_ALL', 'Todos os dados do sistema foram zerados', 'system', null);
     localStorage.setItem('vandomotos_wiped', 'true');
+    this._lastLocalSave = Date.now();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
     this.notify();
 
@@ -800,6 +1060,7 @@ class StateManager {
     const inst = this.getInstallmentById(installmentId);
     if (!inst) throw new Error('Parcela não encontrada.');
 
+    const nowIso = new Date().toISOString();
     const rawAmount = paymentInfo.amountPaid !== undefined ? paymentInfo.amountPaid : paymentInfo.paidAmount;
     const amountPaid = Number(rawAmount !== undefined ? rawAmount : inst.installmentAmount);
     const paymentDate = paymentInfo.paymentDate || paymentInfo.paidDate || formatDateForInput();
@@ -826,18 +1087,20 @@ class StateManager {
     inst.paidAmount = newTotalPaid;
     inst.paymentHistory = inst.paymentHistory || [];
     inst.paymentHistory.push(receipt);
-    inst.updatedAt = new Date().toISOString(); // Marca timestamp para merge inteligente no Supabase
+    inst.updatedAt = nowIso; // Marca timestamp para merge inteligente no Supabase
 
     // Se o valor pago cobriu o total da parcela (com tolerância de centavos)
     if (newTotalPaid + discount >= Number(inst.installmentAmount) - 0.01) {
       inst.status = 'paid';
       inst.paidDate = paymentDate;
-      inst.paidMethod = paymentMethod; // Salva o método de pagamento na parcela
+      inst.paidMethod = paymentMethod;
+      inst.paymentMethod = paymentMethod;
       inst.promisedDate = null;
       inst.promiseNote = '';
     } else {
       inst.status = 'partial';
       inst.paidMethod = paymentMethod;
+      inst.paymentMethod = paymentMethod;
     }
 
     // Verifica se todas as parcelas do empréstimo foram pagas
@@ -846,6 +1109,7 @@ class StateManager {
     const loan = this.getLoanById(inst.loanId);
     if (loan && allPaid) {
       loan.status = 'paid';
+      loan.updatedAt = nowIso;
     }
 
     const client = this.getClientById(inst.clientId);
@@ -865,15 +1129,20 @@ class StateManager {
   revertPayment(installmentId) {
     const inst = this.getInstallmentById(installmentId);
     if (!inst) return;
+    const nowIso = new Date().toISOString();
     const client = this.getClientById(inst.clientId);
     inst.paidAmount = 0;
     inst.paidDate = null;
+    inst.paidMethod = null;
+    inst.paymentMethod = null;
     inst.status = 'pending';
     inst.paymentHistory = [];
+    inst.updatedAt = nowIso;
 
     const loan = this.getLoanById(inst.loanId);
     if (loan && loan.status === 'paid') {
       loan.status = 'active';
+      loan.updatedAt = nowIso;
     }
 
     this.logAudit(
@@ -893,12 +1162,14 @@ class StateManager {
     if (!inst) throw new Error('Parcela não encontrada.');
     if (!promisedDate) throw new Error('Informe a data prometida para o pagamento.');
 
+    const nowIso = new Date().toISOString();
     const op = this.getActiveOperatorInfo();
     const client = this.getClientById(inst.clientId);
     inst.promisedDate = promisedDate;
     inst.promiseNote = (promiseNote || '').trim();
-    inst.promiseCreatedAt = new Date().toISOString();
+    inst.promiseCreatedAt = nowIso;
     inst.promiseOperator = op.name;
+    inst.updatedAt = nowIso;
 
     this.logAudit(
       'SET_PROMISE',
@@ -917,6 +1188,7 @@ class StateManager {
     inst.promiseNote = '';
     inst.promiseCreatedAt = null;
     inst.promiseOperator = null;
+    inst.updatedAt = new Date().toISOString();
     this.save();
   }
 
@@ -942,6 +1214,8 @@ class StateManager {
 
     const amount = Number(amountPaid);
     if (amount <= 0) throw new Error('O valor dos juros pagos deve ser maior que zero.');
+
+    const nowIso = new Date().toISOString();
 
     // Se nova data não foi informada, avança 1 ciclo (1 mês ou período correspondente)
     const rawNext = newDueDate || addMonths(inst.dueDate, 1);
@@ -974,7 +1248,7 @@ class StateManager {
     inst.status = 'pending'; // Parcela renovada e ativa para o novo vencimento
     inst.promisedDate = null;
     inst.promiseNote = '';
-    inst.updatedAt = new Date().toISOString(); // Marca timestamp para merge inteligente
+    inst.updatedAt = nowIso; // Marca timestamp para merge inteligente
 
     // Se houve amortização parcial do principal, reduz o saldo devedor e recalcula juros do próximo ciclo
     if (pAmort > 0) {
@@ -989,10 +1263,12 @@ class StateManager {
       loan.principal = newPrincipal;
       loan.totalPayable = newPrincipal + newInterest;
       loan.totalInterest = newInterest;
+      loan.updatedAt = nowIso;
     }
 
     if (loan.status === 'overdue') {
       loan.status = 'active';
+      loan.updatedAt = nowIso;
     }
 
     const client = this.getClientById(inst.clientId);
@@ -1247,6 +1523,7 @@ class StateManager {
       if (inst) {
         inst.status = 'renegotiated';
         inst.notes = (inst.notes ? inst.notes + ' | ' : '') + `Renegociada em ${formatDateForInput()}`;
+        inst.updatedAt = nowIso;
         affectedLoanIds.add(inst.loanId);
       }
     });
@@ -1258,6 +1535,7 @@ class StateManager {
         const remaining = this.data.installments.filter(i => i.loanId === loanId && i.status !== 'paid' && i.status !== 'renegotiated');
         if (remaining.length === 0) {
           originalLoan.status = 'renegotiated';
+          originalLoan.updatedAt = nowIso;
         }
       }
     });
@@ -1290,7 +1568,8 @@ class StateManager {
       isRenegotiation: true,
       originalInstallmentIds: [...installmentIds],
       notes: notes || `Renegociação formal de ${installmentIds.length} parcela(s) - Vando Motos Locadora LTDA`,
-      createdAt: nowIso
+      createdAt: nowIso,
+      updatedAt: nowIso
     };
 
     const scheduleRows = schedule.schedule || schedule.installments || [];
@@ -1306,7 +1585,9 @@ class StateManager {
       paidAmount: 0,
       paidDate: null,
       status: 'pending',
-      paymentHistory: []
+      paymentHistory: [],
+      createdAt: nowIso,
+      updatedAt: nowIso
     }));
 
     this.data.loans.unshift(newLoan);
@@ -1355,6 +1636,7 @@ class StateManager {
   }
 
   deleteCashFlow(id) {
+    this._markDeleted('cashFlows', id, new Date().toISOString());
     this.data.cashFlows = (this.data.cashFlows || []).filter(c => c.id !== id);
     this.logAudit('DELETE_CASH_FLOW', `Movimentação manual de caixa removida (${id})`, 'cashflow', id);
     this.save();

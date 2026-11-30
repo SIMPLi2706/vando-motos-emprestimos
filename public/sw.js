@@ -1,8 +1,8 @@
 // public/sw.js
 // Service Worker para Gestão de Crédito & Finanças - PWA Offline & Auto-Update
-// Versão do Cache: v19 (Botão Excluir Contrato na aba Parcelas & Cobrança)
+// Versão do Cache: v20 (Correção definitiva de sincronização Supabase, baixas e exclusões)
 
-const CACHE_NAME = 'vandomotos-fintech-v19';
+const CACHE_NAME = 'vandomotos-fintech-v20';
 
 const PRECACHE_ASSETS = [
   '/',

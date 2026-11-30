@@ -459,8 +459,22 @@ state.subscribe(() => {
   updateOverdueBadge();
 });
 
+// Atualiza a tela automaticamente quando a nuvem entrega alterações novas (sem interromper modais/digitação)
+state.onCloudSync(() => {
+  const hasOpenModal = !!document.querySelector('.modal-overlay.active');
+  const activeTag = document.activeElement?.tagName?.toLowerCase();
+  const isTyping = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select';
+  if (!hasOpenModal && !isTyping && !isPublicSigningMode && isAuthenticated()) {
+    const prevScroll = window.scrollY;
+    refreshCurrentTab();
+    if (prevScroll > 0) {
+      setTimeout(() => window.scrollTo(0, prevScroll), 180);
+    }
+  }
+});
+
 // Versão da Aplicação e Gestão de Cache PWA
-const CURRENT_APP_VERSION = '3.2.4';
+const CURRENT_APP_VERSION = '3.2.5';
 try {
   const lastVersion = localStorage.getItem('vando_app_version');
   if (lastVersion !== CURRENT_APP_VERSION) {

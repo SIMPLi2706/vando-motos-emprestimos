@@ -851,13 +851,21 @@ function createEditInstallmentModal() {
       };
 
       if (status === 'paid') {
+        const method = modal.querySelector('#edit-inst-paid-method').value || 'PIX';
         updates.paidDate = modal.querySelector('#edit-inst-paid-date').value || formatDateForInput();
-        updates.paidMethod = modal.querySelector('#edit-inst-paid-method').value || 'PIX';
+        updates.paidMethod = method;
+        updates.paymentMethod = method;
         updates.paidAmount = installmentAmount;
+      } else if (status === 'pending') {
+        updates.paidDate = null;
+        updates.paidMethod = null;
+        updates.paymentMethod = null;
+        updates.paidAmount = 0;
+        updates.paymentHistory = [];
       }
 
-      state.updateInstallment(instId, updates);
       state.logAudit('EDIT_INSTALLMENT', `Parcela editada manualmente (${instId} • Venc: ${formatDate(dueDate)} • ${formatBRL(installmentAmount)})`, 'installment', instId);
+      state.updateInstallment(instId, updates);
       showToast('Parcela atualizada com sucesso!', 'success');
       closeModal();
       if (window.refreshCurrentTab) window.refreshCurrentTab();
