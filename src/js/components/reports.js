@@ -6,7 +6,7 @@
 
 import { state } from '../state.js';
 import { formatBRL, formatDate, formatDateForInput, escapeHtml } from '../utils.js';
-import { calculateLateCharges } from '../finance.js';
+import { calculateLateCharges, extractPaymentBreakdown } from '../finance.js';
 import { openMonthlyReportModal, openAdvancedReportPdfModal, generateExecutiveReportPDF } from './pdfExport.js';
 import { icon } from '../icons.js';
 
@@ -93,16 +93,17 @@ export function renderReports() {
       if (inst.paymentHistory && inst.paymentHistory.length > 0) {
         inst.paymentHistory.forEach((rec, idx) => {
           const paidDate = String(rec.date || '').split('T')[0] || inst.paidDate || inst.dueDate;
-          const recAmount = Number(rec.amount || 0);
-          const amort = Number(inst.amortizationAmount || 0);
-          const interestPortion = Math.max(0, recAmount - amort);
+          const breakdown = extractPaymentBreakdown(rec, inst);
+          const hasInterest = (breakdown.interest + breakdown.lateCharges) > 0 || breakdown.isRollover;
           records.push({
             id: `pay_${inst.id}_${idx}`,
             date: paidDate,
             rawDate: rec.date || inst.paidDate || inst.dueDate,
             type: 'payment',
-            typeLabel: 'Recebimento',
-            typeColor: 'var(--green)',
+            typeLabel: breakdown.isRollover ? 'Juros (Rolagem)' : 'Recebimento',
+            typeColor: breakdown.isRollover ? 'var(--yellow)' : 'var(--green)',
+            isRollover: breakdown.isRollover,
+            isInterestReceipt: hasInterest,
             clientId: inst.clientId,
             clientName: client.name,
             clientPhone: client.phone || '',
@@ -111,13 +112,13 @@ export function renderReports() {
             installmentNumber: inst.number,
             totalInstallments: loan.installmentsCount || 1,
             method: rec.method || inst.paidMethod || 'PIX',
-            principalAmount: amort,
-            interestAmount: interestPortion,
-            lateChargesPaid: Number(rec.lateChargesPaid || 0),
-            discountAmount: Number(rec.discount || 0),
-            totalAmount: recAmount,
+            principalAmount: breakdown.principal,
+            interestAmount: breakdown.interest,
+            lateChargesPaid: breakdown.lateCharges,
+            discountAmount: breakdown.discount,
+            totalAmount: breakdown.total,
             status: 'paid',
-            statusLabel: 'Pago',
+            statusLabel: breakdown.isRollover ? 'Juros Pago' : 'Pago',
             notes: rec.notes || inst.notes || '',
             operatorName: rec.operatorName || '',
             installmentId: inst.id,
@@ -126,9 +127,8 @@ export function renderReports() {
         });
       } else if (inst.status === 'paid') {
         const paidDate = String(inst.paidDate || '').split('T')[0] || inst.dueDate;
-        const paidVal = Number(inst.paidAmount || inst.installmentAmount || 0);
-        const amort = Number(inst.amortizationAmount || 0);
-        const interestPortion = Math.max(0, paidVal - amort);
+        const breakdown = extractPaymentBreakdown(null, inst);
+        const hasInterest = (breakdown.interest + breakdown.lateCharges) > 0;
         records.push({
           id: `pay_${inst.id}_full`,
           date: paidDate,
@@ -136,6 +136,8 @@ export function renderReports() {
           type: 'payment',
           typeLabel: 'Recebimento',
           typeColor: 'var(--green)',
+          isRollover: false,
+          isInterestReceipt: hasInterest,
           clientId: inst.clientId,
           clientName: client.name,
           clientPhone: client.phone || '',
@@ -144,11 +146,11 @@ export function renderReports() {
           installmentNumber: inst.number,
           totalInstallments: loan.installmentsCount || 1,
           method: inst.paidMethod || 'PIX',
-          principalAmount: amort,
-          interestAmount: interestPortion,
-          lateChargesPaid: 0,
-          discountAmount: 0,
-          totalAmount: paidVal,
+          principalAmount: breakdown.principal,
+          interestAmount: breakdown.interest,
+          lateChargesPaid: breakdown.lateCharges,
+          discountAmount: breakdown.discount,
+          totalAmount: breakdown.total,
           status: 'paid',
           statusLabel: 'Pago',
           notes: inst.notes || '',
@@ -312,6 +314,7 @@ export function renderReports() {
       // 5. Tipo de Registro
       if (filterRecordType !== 'all') {
         if (filterRecordType === 'payments' && r.type !== 'payment') return false;
+        if (filterRecordType === 'interest' && !(r.type === 'payment' && r.isInterestReceipt)) return false;
         if (filterRecordType === 'loans' && r.type !== 'loan') return false;
         if (filterRecordType === 'overdue' && r.type !== 'overdue') return false;
         if (filterRecordType === 'pending' && r.type !== 'pending') return false;
@@ -320,6 +323,7 @@ export function renderReports() {
 
       // 6. Sub-aba da tabela
       if (activeTableTab === 'payments' && r.type !== 'payment') return false;
+      if (activeTableTab === 'interest' && !(r.type === 'payment' && r.isInterestReceipt)) return false;
       if (activeTableTab === 'loans' && r.type !== 'loan') return false;
       if (activeTableTab === 'overdue' && r.type !== 'overdue') return false;
       if (activeTableTab === 'cashflow' && r.type !== 'cash_out' && r.type !== 'cash_in') return false;
@@ -357,6 +361,9 @@ export function renderReports() {
         </button>
         <button class="btn btn-secondary btn-sm" id="btn-print-reports" title="Imprimir Relatório Analítico">
           ${icon('print', 14)} Imprimir
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btn-generate-interest-pdf" title="Gerar PDF Exclusivo de Recebimento de Juros" style="color: var(--yellow); border-color: rgba(245, 197, 24, 0.35);">
+          ${icon('trendingUp', 14)} PDF Só Juros
         </button>
         <button class="btn btn-primary btn-sm" id="btn-generate-pdf-report" title="Gerar Relatório Oficial Mensal em PDF">
           ${icon('fileText', 14)} Relatório PDF
@@ -445,6 +452,7 @@ export function renderReports() {
           <select class="form-control" id="rep-filter-type">
             <option value="all">Todos os Registros</option>
             <option value="payments">Recebimentos de Parcelas</option>
+            <option value="interest">Somente Recebimentos de Juros / Rolagens</option>
             <option value="loans">Novos Empréstimos (Saídas)</option>
             <option value="overdue">Parcelas em Atraso</option>
             <option value="pending">Parcelas a Vencer</option>
@@ -613,6 +621,7 @@ export function renderReports() {
       <div class="tabs-bar" id="rep-table-tabs" style="margin-bottom: 12px;">
         <button class="tab-btn active" data-tab="all">Todos (<span id="count-tab-all">0</span>)</button>
         <button class="tab-btn" data-tab="payments">Recebimentos (<span id="count-tab-pay">0</span>)</button>
+        <button class="tab-btn" data-tab="interest">Só Juros (<span id="count-tab-interest">0</span>)</button>
         <button class="tab-btn" data-tab="loans">Novos Empréstimos (<span id="count-tab-loans">0</span>)</button>
         <button class="tab-btn" data-tab="overdue">Em Atraso (<span id="count-tab-overdue">0</span>)</button>
         <button class="tab-btn" data-tab="cashflow">Caixa / Despesas (<span id="count-tab-cf">0</span>)</button>
@@ -677,18 +686,21 @@ export function renderReports() {
     // Atualiza contadores das abas da tabela
     const countAll = allRecords.length;
     const countPay = allRecords.filter(r => r.type === 'payment').length;
+    const countInterest = allRecords.filter(r => r.type === 'payment' && r.isInterestReceipt).length;
     const countLoans = allRecords.filter(r => r.type === 'loan').length;
     const countOverdue = allRecords.filter(r => r.type === 'overdue').length;
     const countCf = allRecords.filter(r => r.type === 'cash_out' || r.type === 'cash_in').length;
 
     const elCountAll = container.querySelector('#count-tab-all');
     const elCountPay = container.querySelector('#count-tab-pay');
+    const elCountInterest = container.querySelector('#count-tab-interest');
     const elCountLoans = container.querySelector('#count-tab-loans');
     const elCountOverdue = container.querySelector('#count-tab-overdue');
     const elCountCf = container.querySelector('#count-tab-cf');
 
     if (elCountAll) elCountAll.textContent = countAll;
     if (elCountPay) elCountPay.textContent = countPay;
+    if (elCountInterest) elCountInterest.textContent = countInterest;
     if (elCountLoans) elCountLoans.textContent = countLoans;
     if (elCountOverdue) elCountOverdue.textContent = countOverdue;
     if (elCountCf) elCountCf.textContent = countCf;
@@ -854,9 +866,10 @@ export function renderReports() {
                 <span style="font-size: 0.84rem; color: var(--text-300);">${formatBRL(r.principalAmount)}</span>
               </td>
               <td data-label="Juros / Multa">
-                <span style="font-size: 0.84rem; color: ${r.interestAmount > 0 ? 'var(--yellow)' : 'var(--text-400)'};">
-                  ${r.interestAmount > 0 ? `+${formatBRL(r.interestAmount)}` : 'R$ 0,00'}
-                </span>
+                ${(() => {
+                  const totalJ = Number(r.interestAmount || 0) + Number(r.lateChargesPaid || 0);
+                  return `<span style="font-size: 0.84rem; color: ${totalJ > 0 ? 'var(--yellow)' : 'var(--text-400)'};">${totalJ > 0 ? `+${formatBRL(totalJ)}` : 'R$ 0,00'}</span>`;
+                })()}
               </td>
               <td data-label="Valor Total">
                 <strong style="font-size: 0.95rem; color: ${r.type === 'payment' || r.type === 'cash_in' ? 'var(--green)' : '#fff'};">
@@ -1138,7 +1151,28 @@ export function renderReports() {
         endDate: filterEndDate,
         clientId: filterClientId,
         status: filterStatus,
-        method: filterMethod
+        method: filterMethod,
+        preset: (filterRecordType === 'interest' || activeTableTab === 'interest') ? 'interest_only' : 'full'
+      });
+    });
+
+    // 11. PDF direto somente Recebimento de Juros (respeitando período, cliente e meio atuais)
+    container.querySelector('#btn-generate-interest-pdf')?.addEventListener('click', () => {
+      generateExecutiveReportPDF({
+        startDate: filterStartDate || null,
+        endDate: filterEndDate || null,
+        clientId: filterClientId,
+        status: filterStatus,
+        method: filterMethod,
+        preset: 'interest_only',
+        includeKPIs: true,
+        includeInterestOnly: true,
+        includeLoans: false,
+        includePayments: false,
+        includeOverdue: false,
+        includeUpcoming: false,
+        includeCashFlow: false,
+        includeSignatures: true
       });
     });
   }
@@ -1891,6 +1925,7 @@ function exportFilteredCSV(records) {
   const headers = ['Data', 'Tipo', 'Cliente', 'Telefone', 'Score', 'Contrato / Ref', 'Nº Parcela', 'Meio', 'Principal (R$)', 'Juros/Multas (R$)', 'Desconto (R$)', 'Total (R$)', 'Status', 'Operador', 'Observações'];
 
   const rows = records.map(r => {
+    const jurosTotal = Number(r.interestAmount || 0) + Number(r.lateChargesPaid || 0);
     return [
       `"${r.date}"`,
       `"${r.typeLabel}"`,
@@ -1901,7 +1936,7 @@ function exportFilteredCSV(records) {
       `"${r.installmentNumber || ''}"`,
       `"${r.method || ''}"`,
       Number(r.principalAmount || 0).toFixed(2),
-      Number(r.interestAmount || 0).toFixed(2),
+      jurosTotal.toFixed(2),
       Number(r.discountAmount || 0).toFixed(2),
       Number(r.totalAmount || 0).toFixed(2),
       `"${r.statusLabel}"`,

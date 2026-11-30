@@ -362,6 +362,99 @@ export function buildWhatsAppCollectionMessage({
 }
 
 /**
+ * Monta mensagem formatada de Recibo / Comprovante para envio no WhatsApp (Quitação ou Rolagem de Juros)
+ */
+export function buildWhatsAppReceiptMessage({ installment, loan = {}, client = {}, settings = {} }) {
+  if (!installment) return '';
+  const history = installment.paymentHistory || [];
+  const lastPayment = history.length > 0
+    ? history[history.length - 1]
+    : {
+        amount: installment.paidAmount || installment.installmentAmount || 0,
+        date: installment.paidDate || formatDateForInput(),
+        method: installment.paidMethod || installment.paymentMethod || 'PIX'
+      };
+
+  const isRollover = lastPayment.type === 'interest_rollover';
+  const recCode = (installment.id || 'REC').slice(-6).toUpperCase();
+  const business = settings.businessName || 'Vando motos locadora LTDA';
+  const capitalVal = Number(
+    installment.amortizationAmount ||
+    Math.max(0, Number(installment.installmentAmount || 0) - Number(installment.interestAmount || 0))
+  );
+  const totalCount = Number(loan.installmentsCount || 1);
+  const parcLabel = totalCount === 1
+    ? 'Única'
+    : `#${String(installment.number || 1).padStart(2, '0')}/${String(totalCount).padStart(2, '0')}`;
+
+  if (isRollover) {
+    const interestPaid = Number(lastPayment.interestPaid ?? lastPayment.amount ?? 0);
+    const amortVal = Number(lastPayment.principalAmortized || 0);
+    return (
+      `🏍️ *${business.toUpperCase()} - RECIBO DE JUROS*\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `Olá, *${client.name || 'Cliente'}*!\n\n` +
+      `Confirmamos o recebimento dos juros referente ao seu contrato:\n\n` +
+      `🧾 *Comprovante Nº:* ROL-${recCode}\n` +
+      `💰 *Valor Recebido:* ${formatBRL(lastPayment.amount)}\n` +
+      `📈 *Juros do Ciclo Quitados:* ${formatBRL(interestPaid)}\n` +
+      (amortVal > 0 ? `📉 *Amortização do Capital:* -${formatBRL(amortVal)}\n` : '') +
+      `💵 *Capital Mantido em Aberto:* ${formatBRL(capitalVal)}\n` +
+      `📅 *Data do Pagamento:* ${formatDate(lastPayment.date)}\n` +
+      `💳 *Forma de Pagamento:* ${lastPayment.method || 'PIX'}\n` +
+      `🗓️ *Próximo Vencimento:* ${formatDate(installment.dueDate)}\n` +
+      (Number(installment.rolloverCount || 0) > 1 ? `🔄 *Ciclos Pagos:* ${installment.rolloverCount}x\n` : '') +
+      (lastPayment.notes ? `📝 *Obs:* ${lastPayment.notes}\n` : '') +
+      `\n🏛️ *Credor:* ${business}\n` +
+      `_Comprovante emitido eletronicamente._\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
+    );
+  }
+
+  const statusText = installment.status === 'paid' ? '✅ Parcela Quitada' : '⏳ Pagamento Parcial';
+  return (
+    `🏍️ *${business.toUpperCase()} - RECIBO DE PAGAMENTO*\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+    `Olá, *${client.name || 'Cliente'}*!\n\n` +
+    `Confirmamos a baixa do seu pagamento:\n\n` +
+    `🧾 *Recibo Nº:* REC-${recCode}\n` +
+    `📄 *Parcela:* ${parcLabel}\n` +
+    `💰 *Valor Pago:* ${formatBRL(lastPayment.amount)}\n` +
+    (Number(lastPayment.discount || 0) > 0 ? `🏷️ *Desconto Concedido:* -${formatBRL(lastPayment.discount)}\n` : '') +
+    (Number(lastPayment.lateChargesPaid || 0) > 0 ? `⚠️ *Encargos/Mora:* +${formatBRL(lastPayment.lateChargesPaid)}\n` : '') +
+    `📅 *Data da Baixa:* ${formatDate(lastPayment.date)}\n` +
+    `💳 *Forma de Pagamento:* ${lastPayment.method || installment.paidMethod || 'PIX'}\n` +
+    `📌 *Situação:* ${statusText}\n` +
+    (lastPayment.notes ? `📝 *Obs:* ${lastPayment.notes}\n` : '') +
+    `\n🏛️ *Credor:* ${business}\n` +
+    `_Comprovante emitido eletronicamente._\n` +
+    `━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
+  );
+}
+
+/**
+ * Abre WhatsApp com a mensagem ou solicita número se não houver telefone cadastrado
+ */
+export function openWhatsAppWithPrompt(phone, message, copiedLabel = 'Mensagem copiada para a área de transferência!') {
+  if (phone && String(phone).replace(/\D/g, '').length >= 8) {
+    const url = createWhatsAppUrl(phone, message);
+    if (url) {
+      window.open(url, '_blank');
+      return;
+    }
+  }
+  const inputPhone = prompt('O cliente não possui telefone cadastrado. Digite o número com DDD para abrir o WhatsApp (ex: 69999999999):');
+  if (inputPhone && inputPhone.replace(/\D/g, '').length >= 8) {
+    const url = createWhatsAppUrl(inputPhone, message);
+    if (url) window.open(url, '_blank');
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(message).then(() => {
+      showToast(copiedLabel);
+    });
+  }
+}
+
+/**
  * Menu / Bottom Sheet Nativo Mobile para Ações Secundárias (Clean UI)
  * @param {Object} options
  * @param {string} options.title - Título do menu

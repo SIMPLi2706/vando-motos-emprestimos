@@ -4,7 +4,7 @@
 
 import { state } from '../state.js';
 import { formatBRL, formatDate, formatDateForInput, getDaysDiff, showToast, escapeHtml, maskCPF } from '../utils.js';
-import { calculateLateCharges } from '../finance.js';
+import { calculateLateCharges, extractPaymentBreakdown } from '../finance.js';
 import { icon } from '../icons.js';
 
 const MESES = [
@@ -556,13 +556,18 @@ export function generateExecutiveReportPDF(options = {}) {
   const statusFilter = options.status || 'all';
   const methodFilter = options.method || 'all';
 
+  const preset = options.preset || 'full';
   const includeKPIs = options.includeKPIs !== false;
   const includeLoans = options.includeLoans !== false;
   const includePayments = options.includePayments !== false;
+  const includeInterestOnly = options.includeInterestOnly !== undefined
+    ? options.includeInterestOnly
+    : (preset === 'interest_only' || includePayments);
   const includeOverdue = options.includeOverdue !== false;
   const includeUpcoming = options.includeUpcoming !== false;
   const includeCashFlow = options.includeCashFlow !== false;
   const includeSignatures = options.includeSignatures !== false;
+  const isInterestOnlyMode = preset === 'interest_only' || (includeInterestOnly && !includeLoans && !includePayments && !includeOverdue && !includeUpcoming && !includeCashFlow);
 
   const targetClient = clientId !== 'all' ? clients.find(c => c.id === clientId) : null;
 
@@ -628,11 +633,11 @@ export function generateExecutiveReportPDF(options = {}) {
           if (!m.includes(methodFilter.toUpperCase())) return;
         }
 
-        const amt = Number(rec.amount || 0);
-        const amort = Number(inst.amortizationAmount || 0);
-        const interest = Math.max(0, amt - amort);
-        const late = Number(rec.lateChargesPaid || 0);
-        const desc = Number(rec.discount || 0);
+        const breakdown = extractPaymentBreakdown(rec, inst);
+        const instAmount = Number(inst.installmentAmount || 0);
+        const operationType = breakdown.isRollover
+          ? 'Rolagem (Só Juros)'
+          : (breakdown.total + 0.01 < instAmount ? 'Pgto. Parcial' : 'Parcela Quitada');
 
         filteredPayments.push({
           date: payDate,
@@ -642,11 +647,14 @@ export function generateExecutiveReportPDF(options = {}) {
           installmentNumber: inst.number,
           totalInstallments: loan.installmentsCount || 1,
           method: rec.method || inst.paidMethod || 'PIX',
-          principal: amort,
-          interest: interest,
-          lateCharges: late,
-          discount: desc,
-          total: amt,
+          principal: breakdown.principal,
+          interest: breakdown.interest,
+          lateCharges: breakdown.lateCharges,
+          discount: breakdown.discount,
+          total: breakdown.total,
+          isRollover: breakdown.isRollover,
+          operationType,
+          notes: rec.notes || inst.notes || '',
           loanId: inst.loanId,
           operatorName: rec.operatorName || ''
         });
@@ -660,9 +668,7 @@ export function generateExecutiveReportPDF(options = {}) {
         if (!m.includes(methodFilter.toUpperCase())) return;
       }
 
-      const amt = Number(inst.paidAmount || inst.installmentAmount || 0);
-      const amort = Number(inst.amortizationAmount || amt);
-      const interest = Math.max(0, amt - amort);
+      const breakdown = extractPaymentBreakdown(null, inst);
 
       filteredPayments.push({
         date: payDate,
@@ -672,11 +678,14 @@ export function generateExecutiveReportPDF(options = {}) {
         installmentNumber: inst.number,
         totalInstallments: loan.installmentsCount || 1,
         method: inst.paidMethod || 'PIX',
-        principal: amort,
-        interest: interest,
-        lateCharges: 0,
-        discount: 0,
-        total: amt,
+        principal: breakdown.principal,
+        interest: breakdown.interest,
+        lateCharges: breakdown.lateCharges,
+        discount: breakdown.discount,
+        total: breakdown.total,
+        isRollover: false,
+        operationType: 'Parcela Quitada',
+        notes: inst.notes || '',
         loanId: inst.loanId,
         operatorName: ''
       });
@@ -799,6 +808,44 @@ export function generateExecutiveReportPDF(options = {}) {
   const totalPrincipalAmortized = filteredPayments.reduce((acc, p) => acc + p.principal, 0);
   const totalInterestProfit = filteredPayments.reduce((acc, p) => acc + (p.interest + p.lateCharges), 0);
 
+  // Agregações específicas para Recebimentos de Juros & Rolagens
+  const filteredInterestReceipts = filteredPayments.filter(p => (p.interest + p.lateCharges) > 0 || p.isRollover);
+  const rolloverPayments = filteredInterestReceipts.filter(p => p.isRollover);
+  const installmentInterestPayments = filteredInterestReceipts.filter(p => !p.isRollover);
+  const totalRolloverInterest = rolloverPayments.reduce((acc, p) => acc + p.interest + p.lateCharges, 0);
+  const totalInstallmentInterest = installmentInterestPayments.reduce((acc, p) => acc + p.interest + p.lateCharges, 0);
+  const totalBaseInterest = filteredInterestReceipts.reduce((acc, p) => acc + p.interest, 0);
+  const totalLateChargesInterest = filteredInterestReceipts.reduce((acc, p) => acc + p.lateCharges, 0);
+
+  const methodInterestMap = {};
+  const clientInterestMap = {};
+  filteredInterestReceipts.forEach(p => {
+    const mKey = p.method || 'Outros';
+    if (!methodInterestMap[mKey]) {
+      methodInterestMap[mKey] = { method: mKey, count: 0, rollovers: 0, baseInterest: 0, lateCharges: 0, totalInterest: 0, totalPaid: 0 };
+    }
+    methodInterestMap[mKey].count += 1;
+    if (p.isRollover) methodInterestMap[mKey].rollovers += 1;
+    methodInterestMap[mKey].baseInterest += p.interest;
+    methodInterestMap[mKey].lateCharges += p.lateCharges;
+    methodInterestMap[mKey].totalInterest += (p.interest + p.lateCharges);
+    methodInterestMap[mKey].totalPaid += p.total;
+
+    const cKey = p.clientName || 'Cliente';
+    if (!clientInterestMap[cKey]) {
+      clientInterestMap[cKey] = { clientName: cKey, clientPhone: p.clientPhone || '', count: 0, rollovers: 0, baseInterest: 0, lateCharges: 0, totalInterest: 0, totalPaid: 0 };
+    }
+    clientInterestMap[cKey].count += 1;
+    if (p.isRollover) clientInterestMap[cKey].rollovers += 1;
+    clientInterestMap[cKey].baseInterest += p.interest;
+    clientInterestMap[cKey].lateCharges += p.lateCharges;
+    clientInterestMap[cKey].totalInterest += (p.interest + p.lateCharges);
+    clientInterestMap[cKey].totalPaid += p.total;
+  });
+
+  const byMethodInterest = Object.values(methodInterestMap).sort((a, b) => b.totalInterest - a.totalInterest);
+  const byClientInterest = Object.values(clientInterestMap).sort((a, b) => b.totalInterest - a.totalInterest);
+
   const totalOverdueBalance = filteredOverdue.reduce((acc, o) => acc + o.totalUpdated, 0);
   const totalOverdueOriginal = filteredOverdue.reduce((acc, o) => acc + o.originalAmount, 0);
 
@@ -857,11 +904,13 @@ export function generateExecutiveReportPDF(options = {}) {
         <!-- BANNER DE TÍTULO & ESCOPO -->
         <div class="title-banner">
           <div>
-            <h2>RELATÓRIO FINANCEIRO CONSOLIDADO & GESTÃO DE CARTEIRA</h2>
+            <h2>${isInterestOnlyMode ? 'RELATÓRIO EXCLUSIVO DE RECEBIMENTO DE JUROS & LUCROS' : 'RELATÓRIO FINANCEIRO CONSOLIDADO & GESTÃO DE CARTEIRA'}</h2>
             <div class="period-tag">${escapeHtml(periodTitle)}</div>
           </div>
           <div style="text-align: right;">
-            <span style="font-size: 7.5pt; font-weight: 700; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 3px 8px; border-radius: 4px;">AUDITADO</span>
+            <span style="font-size: 7.5pt; font-weight: 700; color: ${isInterestOnlyMode ? '#92400e' : '#047857'}; background: ${isInterestOnlyMode ? '#fef3c7' : '#ecfdf5'}; border: 1px solid ${isInterestOnlyMode ? '#fcd34d' : '#a7f3d0'}; padding: 3px 8px; border-radius: 4px;">
+              ${isInterestOnlyMode ? 'SOMENTE JUROS' : 'AUDITADO'}
+            </span>
           </div>
         </div>
 
@@ -869,17 +918,55 @@ export function generateExecutiveReportPDF(options = {}) {
         <div class="filter-pills-row">
           <div class="filter-pill">Período: <strong>${escapeHtml(periodTitle)}</strong></div>
           <div class="filter-pill">Cliente: <strong>${targetClient ? escapeHtml(targetClient.name) : 'Todos os Clientes'}</strong></div>
-          <div class="filter-pill">Situação: <strong>${escapeHtml(statusLabel)}</strong></div>
+          <div class="filter-pill">Escopo: <strong>${isInterestOnlyMode ? 'Somente Juros & Rolagens' : escapeHtml(statusLabel)}</strong></div>
           <div class="filter-pill">Meio de Pagamento: <strong>${escapeHtml(methodLabel)}</strong></div>
         </div>
 
         <!-- RESUMO EXECUTIVO (KPIS) -->
-        ${includeKPIs ? `
+        ${includeKPIs ? (isInterestOnlyMode ? `
+        <div class="stats-grid-6 avoid-break">
+          <div class="stat-card">
+            <div class="stat-label">Total Juros Recebidos</div>
+            <div class="stat-val val-green">${formatBRL(totalInterestProfit)}</div>
+            <div class="stat-sub">${filteredInterestReceipts.length} recebimento(s) no período</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Juros de Rolagens (Só Juros)</div>
+            <div class="stat-val" style="color: #ca8a04;">${formatBRL(totalRolloverInterest)}</div>
+            <div class="stat-sub">${rolloverPayments.length} renovação(ões) / rolagem</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Juros em Quitações</div>
+            <div class="stat-val val-blue">${formatBRL(totalInstallmentInterest)}</div>
+            <div class="stat-sub">${installmentInterestPayments.length} parcela(s) com juros</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Multas & Juros Mora</div>
+            <div class="stat-val" style="color: #b45309;">${formatBRL(totalLateChargesInterest)}</div>
+            <div class="stat-sub">Encargos de atraso recebidos</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Clientes Pagadores</div>
+            <div class="stat-val">${byClientInterest.length}</div>
+            <div class="stat-sub">Cliente(s) distinto(s)</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Principal Amortizado junto</div>
+            <div class="stat-val">${formatBRL(totalPrincipalAmortized)}</div>
+            <div class="stat-sub">Total bruto entrado: ${formatBRL(totalPaymentsReceived)}</div>
+          </div>
+        </div>
+        ` : `
         <div class="stats-grid-6 avoid-break">
           <div class="stat-card">
             <div class="stat-label">Total Recebido (Entradas)</div>
             <div class="stat-val val-green">${formatBRL(grandTotalIn)}</div>
-            <div class="stat-sub">${filteredPayments.length} parcela(s) quitada(s)</div>
+            <div class="stat-sub">${filteredPayments.length} parcela(s) / entrada(s)</div>
           </div>
 
           <div class="stat-card">
@@ -891,7 +978,7 @@ export function generateExecutiveReportPDF(options = {}) {
           <div class="stat-card">
             <div class="stat-label">Lucro / Juros Realizados</div>
             <div class="stat-val val-green">${formatBRL(totalInterestProfit)}</div>
-            <div class="stat-sub">Juros e encargos pagos</div>
+            <div class="stat-sub">${rolloverPayments.length} rolagem(ns) (${formatBRL(totalRolloverInterest)})</div>
           </div>
 
           <div class="stat-card">
@@ -912,7 +999,7 @@ export function generateExecutiveReportPDF(options = {}) {
             <div class="stat-sub">${netOperatingResult >= 0 ? 'Superávit líquido no período' : 'Defasagem operacional'}</div>
           </div>
         </div>
-        ` : ''}
+        `) : ''}
 
         <!-- SEÇÃO 1: NOVOS EMPRÉSTIMOS CONCEDIDOS (SAÍDAS DE CAPITAL) -->
         ${includeLoans ? `
@@ -1004,7 +1091,7 @@ export function generateExecutiveReportPDF(options = {}) {
                       <strong>${escapeHtml(p.clientName)}</strong>
                       ${p.clientPhone ? `<span style="font-size: 6.8pt; color: #64748b; margin-left: 4px;">(${escapeHtml(p.clientPhone)})</span>` : ''}
                     </td>
-                    <td>#${shortId} (${p.installmentNumber}/${p.totalInstallments})</td>
+                    <td>#${shortId} (${p.installmentNumber}/${p.totalInstallments}) ${p.isRollover ? '<span style="font-size:6.5pt;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:1px 4px;border-radius:3px;font-weight:700;">ROLAGEM</span>' : ''}</td>
                     <td>${escapeHtml(p.method)}</td>
                     <td class="text-right">${formatBRL(p.principal)}</td>
                     <td class="text-right" style="color: #b45309; font-weight: 600;">+${formatBRL(totalInterest)}</td>
@@ -1030,6 +1117,123 @@ export function generateExecutiveReportPDF(options = {}) {
               </tfoot>
             ` : ''}
           </table>
+        </div>
+        ` : ''}
+
+        <!-- SEÇÃO EXCLUSIVA: RECEBIMENTO DE JUROS & ROLAGENS -->
+        ${includeInterestOnly ? `
+        <div class="section-block avoid-break" style="margin-top: 14px;">
+          <div class="section-title">
+            <span>${isInterestOnlyMode ? '1.' : '2B.'} Relatório Detalhado de Recebimento de Juros & Rolagens</span>
+            <span class="section-count" style="color: #92400e;">${filteredInterestReceipts.length} recebimento(s) • ${formatBRL(totalInterestProfit)} em juros</span>
+          </div>
+          <table class="table-report">
+            <thead>
+              <tr>
+                <th style="width: 10%;">Data</th>
+                <th style="width: 24%;">Cliente</th>
+                <th style="width: 12%;">Contrato / Parc.</th>
+                <th style="width: 14%;">Modalidade</th>
+                <th style="width: 9%;">Forma</th>
+                <th style="width: 10%; text-align: right;">Juros Base</th>
+                <th style="width: 10%; text-align: right;">Multa / Mora</th>
+                <th style="width: 11%; text-align: right;">Total Juros</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredInterestReceipts.length > 0 ? filteredInterestReceipts.map(p => {
+                const shortId = p.loanId ? p.loanId.substring(p.loanId.length - 8).toUpperCase() : '-';
+                const totalInterest = p.interest + p.lateCharges;
+                return `
+                  <tr>
+                    <td>${p.formattedDate}</td>
+                    <td>
+                      <strong>${escapeHtml(p.clientName)}</strong>
+                      ${p.clientPhone ? `<div style="font-size: 6.8pt; color: #64748b;">${escapeHtml(p.clientPhone)}</div>` : ''}
+                    </td>
+                    <td>#${shortId} (${p.installmentNumber}/${p.totalInstallments})</td>
+                    <td>
+                      <span style="font-size: 7pt; font-weight: 700; color: ${p.isRollover ? '#92400e' : '#047857'}; background: ${p.isRollover ? '#fef3c7' : '#ecfdf5'}; border: 1px solid ${p.isRollover ? '#fcd34d' : '#a7f3d0'}; padding: 1px 5px; border-radius: 3px;">
+                        ${escapeHtml(p.operationType)}
+                      </span>
+                    </td>
+                    <td>${escapeHtml(p.method)}</td>
+                    <td class="text-right">${formatBRL(p.interest)}</td>
+                    <td class="text-right">${p.lateCharges > 0 ? `+${formatBRL(p.lateCharges)}` : 'R$ 0,00'}</td>
+                    <td class="text-right" style="font-weight: 800; color: #b45309;">+${formatBRL(totalInterest)}</td>
+                  </tr>
+                `;
+              }).join('') : `
+                <tr>
+                  <td colspan="8" class="empty-row">Nenhum recebimento de juros registrado para os filtros selecionados.</td>
+                </tr>
+              `}
+            </tbody>
+            ${filteredInterestReceipts.length > 0 ? `
+              <tfoot>
+                <tr>
+                  <td colspan="5" class="text-right">TOTAL DE JUROS ARRECADADOS NO PERÍODO:</td>
+                  <td class="text-right">${formatBRL(totalBaseInterest)}</td>
+                  <td class="text-right">${formatBRL(totalLateChargesInterest)}</td>
+                  <td class="text-right" style="color: #b45309;">${formatBRL(totalInterestProfit)}</td>
+                </tr>
+              </tfoot>
+            ` : ''}
+          </table>
+
+          ${filteredInterestReceipts.length > 0 ? `
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px;">
+            <div>
+              <div class="section-title" style="margin-bottom: 6px;">
+                <span>Juros por Meio de Pagamento</span>
+                <span class="section-count">${byMethodInterest.length} meio(s)</span>
+              </div>
+              <table class="table-report">
+                <thead>
+                  <tr>
+                    <th>Forma</th>
+                    <th style="text-align: center;">Qtd / Rol.</th>
+                    <th style="text-align: right;">Total Juros</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${byMethodInterest.map(m => `
+                    <tr>
+                      <td><strong>${escapeHtml(m.method)}</strong></td>
+                      <td class="text-center">${m.count} (${m.rollovers} rol.)</td>
+                      <td class="text-right" style="font-weight: 700; color: #b45309;">${formatBRL(m.totalInterest)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <div class="section-title" style="margin-bottom: 6px;">
+                <span>Ranking de Juros por Cliente</span>
+                <span class="section-count">${byClientInterest.length} cliente(s)</span>
+              </div>
+              <table class="table-report">
+                <thead>
+                  <tr>
+                    <th>Cliente</th>
+                    <th style="text-align: center;">Pgtos (Rol.)</th>
+                    <th style="text-align: right;">Total Juros</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${byClientInterest.map(c => `
+                    <tr>
+                      <td><strong>${escapeHtml(c.clientName)}</strong></td>
+                      <td class="text-center">${c.count} (${c.rollovers})</td>
+                      <td class="text-right" style="font-weight: 700; color: #047857;">${formatBRL(c.totalInterest)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          ` : ''}
         </div>
         ` : ''}
 
@@ -1226,8 +1430,8 @@ export function generateExecutiveReportPDF(options = {}) {
     </html>
   `;
 
-  showToast(`Abrindo Relatório Executivo...`, 'info');
-  printIframe(html, 'Relatório Executivo Oficial');
+  showToast(`Abrindo ${isInterestOnlyMode ? 'Relatório de Juros' : 'Relatório Executivo'}...`, 'info');
+  printIframe(html, isInterestOnlyMode ? 'Relatório de Recebimento de Juros' : 'Relatório Executivo Oficial');
 }
 
 /**
@@ -1651,11 +1855,12 @@ export function openAdvancedReportPdfModal(presetFilters = {}) {
   const todayStr = formatDateForInput(now);
   const firstDayStr = formatDateForInput(firstDay);
 
-  const initStart = presetFilters.startDate || firstDayStr;
-  const initEnd = presetFilters.endDate || todayStr;
+  const initStart = 'startDate' in presetFilters ? (presetFilters.startDate || '') : firstDayStr;
+  const initEnd = 'endDate' in presetFilters ? (presetFilters.endDate || '') : todayStr;
   const initClient = presetFilters.clientId || 'all';
   const initStatus = presetFilters.status || 'all';
   const initMethod = presetFilters.method || 'all';
+  let activePreset = presetFilters.preset || 'full';
   const clients = state.getClients();
 
   if (modal) {
@@ -1679,6 +1884,17 @@ export function openAdvancedReportPdfModal(presetFilters = {}) {
       </div>
 
       <div class="modal-body" style="padding: 16px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px;">
+
+        <!-- Modelo de Relatório -->
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label">Tipo / Foco do Relatório</label>
+          <div class="filter-periods-wrap" style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-${activePreset === 'full' ? 'primary active' : 'secondary'} btn-sm adv-pdf-preset-chip" data-preset="full">Completo</button>
+            <button type="button" class="btn btn-${activePreset === 'interest_only' ? 'primary active' : 'secondary'} btn-sm adv-pdf-preset-chip" data-preset="interest_only">Só Recebimento de Juros</button>
+            <button type="button" class="btn btn-${activePreset === 'overdue_only' ? 'primary active' : 'secondary'} btn-sm adv-pdf-preset-chip" data-preset="overdue_only">Só Inadimplência</button>
+            <button type="button" class="btn btn-${activePreset === 'inflows_only' ? 'primary active' : 'secondary'} btn-sm adv-pdf-preset-chip" data-preset="inflows_only">Só Entradas &amp; Caixa</button>
+          </div>
+        </div>
         
         <!-- Atalhos rápidos de período -->
         <div class="form-group" style="margin-bottom: 0;">
@@ -1759,6 +1975,10 @@ export function openAdvancedReportPdfModal(presetFilters = {}) {
               <span class="pdf-modal-section-text">Recebimentos & Lucro em Juros (Entradas)</span>
             </label>
             <label class="pdf-modal-section-item">
+              <input type="checkbox" id="chk-pdf-interest" checked>
+              <span class="pdf-modal-section-text">Recebimento de Juros & Rolagens (Detalhado)</span>
+            </label>
+            <label class="pdf-modal-section-item">
               <input type="checkbox" id="chk-pdf-overdue" checked>
               <span class="pdf-modal-section-text">Inadimplência & Cobrança (Atrasos)</span>
             </label>
@@ -1808,6 +2028,67 @@ export function openAdvancedReportPdfModal(presetFilters = {}) {
   cancelBtn.addEventListener('click', closeModal);
   modal.addEventListener('click', (e) => {
     if (e.target === modal) closeModal();
+  });
+
+  const chkKpis = modal.querySelector('#chk-pdf-kpis');
+  const chkLoans = modal.querySelector('#chk-pdf-loans');
+  const chkPayments = modal.querySelector('#chk-pdf-payments');
+  const chkInterest = modal.querySelector('#chk-pdf-interest');
+  const chkOverdue = modal.querySelector('#chk-pdf-overdue');
+  const chkUpcoming = modal.querySelector('#chk-pdf-upcoming');
+  const chkCash = modal.querySelector('#chk-pdf-cash');
+  const chkSignatures = modal.querySelector('#chk-pdf-signatures');
+
+  function applyReportPreset(presetName) {
+    activePreset = presetName || 'full';
+    modal.querySelectorAll('.adv-pdf-preset-chip').forEach(b => {
+      b.className = b.dataset.preset === activePreset
+        ? 'btn btn-primary btn-sm adv-pdf-preset-chip active'
+        : 'btn btn-secondary btn-sm adv-pdf-preset-chip';
+    });
+
+    if (activePreset === 'interest_only') {
+      chkKpis.checked = true;
+      chkLoans.checked = false;
+      chkPayments.checked = false;
+      chkInterest.checked = true;
+      chkOverdue.checked = false;
+      chkUpcoming.checked = false;
+      chkCash.checked = false;
+      chkSignatures.checked = true;
+    } else if (activePreset === 'overdue_only') {
+      chkKpis.checked = true;
+      chkLoans.checked = false;
+      chkPayments.checked = false;
+      chkInterest.checked = false;
+      chkOverdue.checked = true;
+      chkUpcoming.checked = false;
+      chkCash.checked = false;
+      chkSignatures.checked = true;
+    } else if (activePreset === 'inflows_only') {
+      chkKpis.checked = true;
+      chkLoans.checked = false;
+      chkPayments.checked = true;
+      chkInterest.checked = true;
+      chkOverdue.checked = false;
+      chkUpcoming.checked = false;
+      chkCash.checked = true;
+      chkSignatures.checked = true;
+    } else {
+      chkKpis.checked = true;
+      chkLoans.checked = true;
+      chkPayments.checked = true;
+      chkInterest.checked = true;
+      chkOverdue.checked = true;
+      chkUpcoming.checked = true;
+      chkCash.checked = true;
+      chkSignatures.checked = true;
+    }
+  }
+
+  applyReportPreset(activePreset);
+  modal.querySelectorAll('.adv-pdf-preset-chip').forEach(btn => {
+    btn.addEventListener('click', () => applyReportPreset(btn.dataset.preset));
   });
 
   // Chips de atalho de período
@@ -1865,18 +2146,20 @@ export function openAdvancedReportPdfModal(presetFilters = {}) {
     closeModal();
 
     generateExecutiveReportPDF({
+      preset: activePreset,
       startDate: sDate,
       endDate: eDate,
       clientId: clientSelect.value,
       status: statusSelect.value,
       method: methodSelect.value,
-      includeKPIs: modal.querySelector('#chk-pdf-kpis').checked,
-      includeLoans: modal.querySelector('#chk-pdf-loans').checked,
-      includePayments: modal.querySelector('#chk-pdf-payments').checked,
-      includeOverdue: modal.querySelector('#chk-pdf-overdue').checked,
-      includeUpcoming: modal.querySelector('#chk-pdf-upcoming').checked,
-      includeCashFlow: modal.querySelector('#chk-pdf-cash').checked,
-      includeSignatures: modal.querySelector('#chk-pdf-signatures').checked
+      includeKPIs: chkKpis.checked,
+      includeLoans: chkLoans.checked,
+      includePayments: chkPayments.checked,
+      includeInterestOnly: chkInterest.checked,
+      includeOverdue: chkOverdue.checked,
+      includeUpcoming: chkUpcoming.checked,
+      includeCashFlow: chkCash.checked,
+      includeSignatures: chkSignatures.checked
     });
   });
 

@@ -1,8 +1,8 @@
 // public/sw.js
 // Service Worker para Gestão de Crédito & Finanças - PWA Offline & Auto-Update
-// Versão do Cache: v21 (Auto-update em primeiro plano no PWA + sincronização protegida)
+// Versão do Cache: v22 (Recibo no WhatsApp + Relatório Exclusivo de Recebimento de Juros)
 
-const CACHE_NAME = 'vandomotos-fintech-v21';
+const CACHE_NAME = 'vandomotos-fintech-v22';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -65,8 +65,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Ignora esquemas que não sejam HTTP/HTTPS (ex: chrome-extension://)
+  // Ignora esquemas que não sejam HTTP/HTTPS e chamadas de API do Supabase (nunca cachear/interceptar dados em nuvem)
   if (!url.protocol.startsWith('http')) return;
+  if (url.hostname.includes('supabase.co') || url.hostname.includes('supabase.in')) return;
 
   // 1. Google Fonts: Stale-While-Revalidate
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
@@ -159,7 +160,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. Demais requisições
+  // 4. Demais requisições da própria origem (nunca interceptar APIs externas)
+  if (url.origin !== self.location.origin) return;
   event.respondWith(
     fetch(event.request)
       .then(async (networkResponse) => {

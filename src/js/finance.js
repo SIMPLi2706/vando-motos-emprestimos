@@ -216,6 +216,58 @@ export function calculateLateCharges(installment, targetDate = new Date(), penal
   };
 }
 
+/**
+ * Extrai a composição real (principal vs juros vs mora) de um registro de pagamento ou rolagem.
+ * Trata corretamente rolagens onde o cliente paga apenas os 20% de juros sem amortizar o principal.
+ */
+export function extractPaymentBreakdown(rec, inst) {
+  const total = Number(rec ? (rec.amount ?? 0) : (inst?.paidAmount || inst?.installmentAmount || 0));
+  const lateCharges = Number(rec?.lateChargesPaid || 0);
+  const discount = Number(rec?.discount || 0);
+
+  if (rec && rec.type === 'interest_rollover') {
+    const principal = Number(rec.principalAmortized || 0);
+    const interest = rec.interestPaid !== undefined
+      ? Number(rec.interestPaid || 0)
+      : Math.max(0, round(total - principal - lateCharges));
+    return {
+      isRollover: true,
+      principal: round(principal),
+      interest: round(interest),
+      lateCharges: round(lateCharges),
+      discount: round(discount),
+      total: round(total)
+    };
+  }
+
+  const basePaid = Math.max(0, total - lateCharges);
+  const instTotal = Number(inst?.installmentAmount || 0);
+  const instInterest = Number(inst?.interestAmount || 0);
+
+  if (instTotal > 0 && instInterest >= 0) {
+    const interestRatio = Math.min(1, instInterest / instTotal);
+    const interest = round(basePaid * interestRatio);
+    const principal = round(Math.max(0, basePaid - interest));
+    return {
+      isRollover: false,
+      principal,
+      interest,
+      lateCharges: round(lateCharges),
+      discount: round(discount),
+      total: round(total)
+    };
+  }
+
+  return {
+    isRollover: false,
+    principal: round(basePaid),
+    interest: 0,
+    lateCharges: round(lateCharges),
+    discount: round(discount),
+    total: round(total)
+  };
+}
+
 function round(val) {
   return Math.round((Number(val) + Number.EPSILON) * 100) / 100;
 }

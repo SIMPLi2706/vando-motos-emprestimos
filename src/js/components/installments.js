@@ -2,7 +2,7 @@
 // Gestão Geral de Parcelas, Filtros, Cobrança e Ações de Baixa - Vando Motos Locadora LTDA
 
 import { state } from '../state.js';
-import { formatBRL, formatDate, createWhatsAppUrl, formatDateForInput, showToast, escapeHtml, buildWhatsAppCollectionMessage } from '../utils.js';
+import { formatBRL, formatDate, createWhatsAppUrl, formatDateForInput, showToast, escapeHtml, buildWhatsAppCollectionMessage, buildWhatsAppReceiptMessage, openWhatsAppWithPrompt } from '../utils.js';
 import { calculateLateCharges } from '../finance.js';
 import { isAdmin } from './loginScreen.js';
 import { icon } from '../icons.js';
@@ -284,6 +284,14 @@ export function renderInstallments(options = {}) {
                 <button class="btn btn-secondary btn-sm btn-inst-promissory" data-loan-id="${item.loanId}" data-inst-num="${item.number}" title="Emitir Nota Promissória">
                   Promissória
                 </button>
+                ${(item.paymentHistory && item.paymentHistory.length > 0) ? `
+                  <button class="btn btn-secondary btn-sm btn-receipt" data-id="${item.id}" title="Ver Último Recibo (Juros / Parcial)">
+                    Recibo
+                  </button>
+                  <button class="btn btn-whatsapp btn-sm btn-wpp-receipt" data-id="${item.id}" title="Enviar Último Recibo pelo WhatsApp">
+                    ${icon('whatsapp', 12)} Recibo Wpp
+                  </button>
+                ` : ''}
                 ${adminAllowed ? `
                   <button class="btn btn-danger btn-sm btn-delete-contract" data-loan-id="${item.loanId}" data-client-name="${escapeHtml(item.client.name)}" title="Excluir contrato completo e todas as parcelas">
                     ${icon('trash', 12)} Excluir Contrato
@@ -292,6 +300,9 @@ export function renderInstallments(options = {}) {
               ` : `
                 <button class="btn btn-secondary btn-sm btn-receipt" data-id="${item.id}" title="Ver Recibo">
                   Recibo
+                </button>
+                <button class="btn btn-whatsapp btn-sm btn-wpp-receipt" data-id="${item.id}" title="Enviar Recibo no WhatsApp">
+                  ${icon('whatsapp', 12)} Enviar Recibo
                 </button>
                 <button class="btn btn-secondary btn-sm btn-edit-inst" data-id="${item.id}" title="Editar Informações da Parcela">
                   ${icon('edit', 12)} Editar
@@ -368,7 +379,10 @@ export function renderInstallments(options = {}) {
                   </button>
                 ` : `
                   <button class="btn btn-secondary btn-sm btn-receipt" data-id="${item.id}" title="Ver Comprovante / Recibo">
-                    ${icon('fileText', 12)} Comprovante
+                    ${icon('fileText', 12)} Recibo
+                  </button>
+                  <button class="btn btn-whatsapp btn-sm btn-wpp-receipt" data-id="${item.id}" title="Enviar Recibo no WhatsApp">
+                    ${icon('whatsapp', 13)} WhatsApp
                   </button>
                   <button class="btn btn-secondary btn-sm btn-edit-inst" data-id="${item.id}" title="Editar Parcela">
                     ${icon('edit', 12)} Editar
@@ -437,9 +451,29 @@ export function renderInstallments(options = {}) {
       });
     });
 
+    function sendReceiptWhatsAppById(instId) {
+      const inst = state.getInstallmentById(instId);
+      if (!inst) return;
+      const client = state.getClientById(inst.clientId) || { name: 'Cliente', phone: '' };
+      const loan = state.getLoanById(inst.loanId) || {};
+      const msg = buildWhatsAppReceiptMessage({
+        installment: inst,
+        loan,
+        client,
+        settings: state.getSettings()
+      });
+      openWhatsAppWithPrompt(client.phone, msg, 'Texto do recibo copiado para a área de transferência!');
+    }
+
     tbody.querySelectorAll('.btn-receipt').forEach(btn => {
       btn.addEventListener('click', () => {
         window.openReceiptModal(btn.dataset.id);
+      });
+    });
+
+    tbody.querySelectorAll('.btn-wpp-receipt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sendReceiptWhatsAppById(btn.dataset.id);
       });
     });
 
@@ -521,7 +555,28 @@ export function renderInstallments(options = {}) {
             description: 'Emitir promissória formal vinculada',
             onClick: () => window.openPromissoryModal(item.loanId, item.number)
           });
+          if (item.paymentHistory && item.paymentHistory.length > 0) {
+            items.push({
+              icon: icon('whatsapp', 18),
+              label: 'Enviar Último Recibo no WhatsApp',
+              description: 'Enviar comprovante da rolagem de juros / pagamento',
+              onClick: () => sendReceiptWhatsAppById(instId)
+            });
+            items.push({
+              icon: icon('fileText', 18),
+              label: 'Ver Recibo (Juros / Parcial)',
+              description: 'Visualizar ou imprimir o último comprovante',
+              onClick: () => window.openReceiptModal(instId)
+            });
+          }
         } else {
+          items.push({
+            icon: icon('whatsapp', 18),
+            label: 'Enviar Recibo no WhatsApp',
+            description: 'Encaminhar comprovante de quitação para o cliente',
+            primary: true,
+            onClick: () => sendReceiptWhatsAppById(instId)
+          });
           items.push({
             icon: icon('fileText', 18),
             label: 'Ver Comprovante / Recibo',

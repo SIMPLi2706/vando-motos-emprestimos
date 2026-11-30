@@ -3,7 +3,7 @@
 // Validade Jurídica: MP nº 2.200-2/2001 e Lei Federal nº 14.063/2020
 
 import { state } from '../state.js';
-import { formatBRL, formatDate, formatDateExtenso, numeroParaExtenso, createWhatsAppUrl, showToast, escapeHtml } from '../utils.js';
+import { formatBRL, formatDate, formatDateExtenso, numeroParaExtenso, createWhatsAppUrl, showToast, escapeHtml, buildWhatsAppReceiptMessage, openWhatsAppWithPrompt } from '../utils.js';
 import { BRASAO_BRASIL_B64 } from '../brasaoBase64.js';
 import { getPromissorySigningUrl } from './publicSignPortal.js';
 import { icon } from '../icons.js';
@@ -572,14 +572,35 @@ export function createReceiptModal() {
     });
   }
 
-  // Envio de WhatsApp com Contrato/Promissória e Passo a Passo para Assinar no GOV.BR
+  // Envio de WhatsApp (Recibo de Pagamento/Juros OU Contrato/Promissória Gov.br)
   wppBtn.addEventListener('click', () => {
-    if (!currentLoan || !currentClient) {
-      showToast('Nenhum empréstimo selecionado.', 'error');
+    if (!currentClient) {
+      showToast('Nenhum cliente selecionado.', 'error');
       return;
     }
 
     const settings = state.getSettings();
+
+    if (currentMode === 'receipt') {
+      if (!currentInstallment) {
+        showToast('Nenhuma parcela selecionada para o recibo.', 'error');
+        return;
+      }
+      const msg = buildWhatsAppReceiptMessage({
+        installment: currentInstallment,
+        loan: currentLoan || {},
+        client: currentClient,
+        settings
+      });
+      openWhatsAppWithPrompt(currentClient.phone, msg, 'Texto do recibo copiado para a área de transferência!');
+      return;
+    }
+
+    if (!currentLoan) {
+      showToast('Nenhum empréstimo selecionado.', 'error');
+      return;
+    }
+
     const selected = selectView ? selectView.value : 'all';
     const isSingle = (currentInstallments.length === 1);
 
@@ -611,27 +632,29 @@ export function createReceiptModal() {
       `_Validade jurídica nacional garantida pela Lei Federal nº 14.063/2020 e Decreto nº 10.543/2020._\n` +
       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
 
-    if (currentClient.phone) {
-      const url = createWhatsAppUrl(currentClient.phone, msg);
-      window.open(url, '_blank');
-    } else {
-      const inputPhone = prompt('O cliente não possui telefone cadastrado. Digite o número com DDD para abrir o WhatsApp (ex: 69999999999):');
-      if (inputPhone) {
-        const url = createWhatsAppUrl(inputPhone, msg);
-        window.open(url, '_blank');
-      } else {
-        navigator.clipboard.writeText(msg).then(() => {
-          showToast('Mensagem com link copiada para a área de transferência!');
-        });
-      }
-    }
+    openWhatsAppWithPrompt(currentClient.phone, msg, 'Mensagem com link copiada para a área de transferência!');
   });
 
-  // Copiar Link do Contrato e do Gov.br
+  // Copiar Texto do Recibo OU Links do Contrato/Gov.br
   copyLinkBtn.addEventListener('click', () => {
-    if (!currentLoan || !currentClient) return;
-
+    if (!currentClient) return;
     const settings = state.getSettings();
+
+    if (currentMode === 'receipt') {
+      if (!currentInstallment) return;
+      const msg = buildWhatsAppReceiptMessage({
+        installment: currentInstallment,
+        loan: currentLoan || {},
+        client: currentClient,
+        settings
+      });
+      navigator.clipboard.writeText(msg).then(() => {
+        showToast('Texto do recibo copiado! Agora é só colar no WhatsApp.');
+      });
+      return;
+    }
+
+    if (!currentLoan) return;
     const selected = selectView ? selectView.value : 'all';
     const inst = (selected !== 'all')
       ? currentInstallments.find(i => i.number === parseInt(selected, 10))
@@ -644,7 +667,7 @@ export function createReceiptModal() {
     });
   });
 
-  // --- 1. RECIBO DE QUITAÇÃO DE PARCELA ---
+  // --- 1. RECIBO DE QUITAÇÃO DE PARCELA / ROLAGEM DE JUROS ---
   window.openReceiptModal = function(installmentId) {
     const inst = state.getInstallmentById(installmentId);
     if (!inst) return;
@@ -662,8 +685,10 @@ export function createReceiptModal() {
     currentDebtorName = client.name;
 
     controls.style.display = 'none';
-    copyLinkBtn.style.display = 'none';
-    wppBtn.style.display = 'none';
+    copyLinkBtn.style.display = 'inline-flex';
+    copyLinkBtn.innerHTML = `${icon('copy', 14)} Copiar Recibo`;
+    wppBtn.style.display = 'inline-flex';
+    wppBtn.innerHTML = `${icon('whatsapp', 14)} Enviar Recibo no WhatsApp`;
     if (govBtn) govBtn.style.display = 'none';
     modal.querySelector('#doc-modal-title').innerHTML = `${icon('fileText', 18)} Recibo de Pagamento`;
 
@@ -814,7 +839,9 @@ export function createReceiptModal() {
 
     modal.querySelector('#doc-modal-title').innerHTML = `${icon('fileText', 18)} Documentos do Contrato`;
     copyLinkBtn.style.display = 'inline-flex';
+    copyLinkBtn.innerHTML = `${icon('link', 14)} Copiar Link`;
     wppBtn.style.display = 'inline-flex';
+    wppBtn.innerHTML = `${icon('whatsapp', 14)} Enviar p/ Assinar no Gov.br`;
     if (govBtn) govBtn.style.display = 'inline-flex';
 
     // Monta as opções do seletor
