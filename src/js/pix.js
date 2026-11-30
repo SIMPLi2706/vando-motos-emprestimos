@@ -76,20 +76,20 @@ export function createPixModal() {
   modal.id = 'modal-pix-qrcode';
 
   modal.innerHTML = `
-    <div class="modal-card" style="max-width: 460px; text-align: center; background: linear-gradient(180deg, rgba(26, 30, 42, 0.95) 0%, rgba(14, 16, 22, 0.98) 100%); border: 1px solid rgba(245, 197, 24, 0.25); box-shadow: 0 10px 40px rgba(0,0,0,0.8);">
-      <div class="modal-header" style="border-bottom: 1px solid var(--border-soft); padding: 16px 20px;">
-        <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px; color: #fff;">
-          <span style="color: var(--yellow);">${icon('zap', 18)}</span> Cobrança Instantânea PIX
+    <div class="modal-card" style="max-width: 440px; text-align: center;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-soft); padding: 14px 20px;">
+        <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
+          <span style="color: var(--yellow);">${icon('zap', 17)}</span> Cobrança PIX
         </h3>
         <button class="modal-close-btn" id="pix-modal-close">${icon('x', 16)}</button>
       </div>
 
-      <div class="modal-body" style="padding: 22px 24px;">
-        <div style="font-size: 0.82rem; color: var(--text-400); margin-bottom: 4px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em;" id="pix-client-title">Cliente</div>
-        <div style="font-size: 1.85rem; font-weight: 900; color: var(--green); margin-bottom: 16px; letter-spacing: -0.02em;" id="pix-amount-title">R$ 0,00</div>
+      <div class="modal-body" style="padding: 20px 22px;">
+        <div style="font-size: 0.78rem; color: var(--text-400); margin-bottom: 4px; text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;" id="pix-client-title">Cliente</div>
+        <div style="font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--green); margin-bottom: 16px; letter-spacing: -0.02em;" id="pix-amount-title">R$ 0,00</div>
 
         <!-- Container do QR Code -->
-        <div style="background: #ffffff; padding: 14px; border-radius: var(--r-lg); display: inline-block; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); margin-bottom: 16px; border: 3px solid rgba(245, 197, 24, 0.4);">
+        <div style="background: #ffffff; padding: 12px; border-radius: var(--r-md); display: inline-block; box-shadow: var(--shadow-sm); margin-bottom: 16px; border: 2px solid var(--border-mid);">
           <canvas id="pix-qrcode-canvas" style="display: block; width: 210px; height: 210px;"></canvas>
         </div>
 

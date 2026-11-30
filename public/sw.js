@@ -1,8 +1,8 @@
 // public/sw.js
 // Service Worker para Gestão de Crédito & Finanças - PWA Offline & Auto-Update
-// Versão do Cache: v22 (Recibo no WhatsApp + Relatório Exclusivo de Recebimento de Juros)
+// Versão do Cache: v23 (Visual institucional sóbrio v5.0)
 
-const CACHE_NAME = 'vandomotos-fintech-v22';
+const CACHE_NAME = 'vandomotos-fintech-v23';
 
 const PRECACHE_ASSETS = [
   '/',

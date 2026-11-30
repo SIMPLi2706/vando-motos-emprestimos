@@ -14,28 +14,28 @@ const MESES_ABREV = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Se
 
 // Cores do Design System da Vando Motos
 const THEME = {
-  yellow: '#f5c518',
-  yellowLight: '#fde047',
-  yellowDark: '#ca8a04',
-  yellowGlow: 'rgba(245, 197, 24, 0.35)',
-  green: '#10b981',
-  greenLight: '#34d399',
-  greenGlow: 'rgba(16, 185, 129, 0.25)',
-  red: '#f43f5e',
-  redLight: '#fb7185',
-  redGlow: 'rgba(244, 63, 94, 0.25)',
-  amber: '#f59e0b',
-  amberLight: '#fbbf24',
-  bg0: '#020304',
-  bg1: '#080a0f',
-  bg2: '#0f1117',
-  bg3: '#181a22',
-  text100: '#ffffff',
+  yellow: '#d4a72c',
+  yellowLight: '#e3b942',
+  yellowDark: '#9e7816',
+  yellowGlow: 'rgba(212, 167, 44, 0.22)',
+  green: '#18a974',
+  greenLight: '#34c38f',
+  greenGlow: 'rgba(24, 169, 116, 0.2)',
+  red: '#dc4c54',
+  redLight: '#ef6b73',
+  redGlow: 'rgba(220, 76, 84, 0.2)',
+  amber: '#d99026',
+  amberLight: '#e6a944',
+  bg0: '#0b0c10',
+  bg1: '#111318',
+  bg2: '#161920',
+  bg3: '#1d212b',
+  text100: '#f8fafc',
   text200: '#e2e8f0',
-  text300: '#94a3b8',
-  text400: '#64748b',
-  borderSoft: 'rgba(255, 255, 255, 0.07)',
-  borderMid: 'rgba(245, 197, 24, 0.16)'
+  text300: '#8e9bab',
+  text400: '#647282',
+  borderSoft: 'rgba(255, 255, 255, 0.08)',
+  borderMid: 'rgba(212, 167, 44, 0.22)'
 };
 
 /**
@@ -372,7 +372,7 @@ export function renderReports() {
     </div>
 
     <!-- PAINEL MULTICRITÉRIO DE FILTROS AVANÇADOS -->
-    <div class="card reports-filter-card" style="margin-bottom: 20px; background: linear-gradient(180deg, rgba(26, 30, 42, 0.85) 0%, rgba(17, 20, 28, 0.95) 100%);">
+    <div class="card reports-filter-card" style="margin-bottom: 20px;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; cursor: pointer;" id="rep-mobile-filter-toggle">
         <div style="display: flex; align-items: center; gap: 8px;">
           <span style="color: var(--yellow);">${icon('filter', 16)}</span>
@@ -776,7 +776,7 @@ export function renderReports() {
                 ${icon('trendingUp', 16)}
               </div>
             </div>
-            <div class="kpi-value" style="color: #818cf8;">${formatBRL(sumInterestProfit)}</div>
+            <div class="kpi-value text-yellow">${formatBRL(sumInterestProfit)}</div>
             <div class="kpi-footer">
               <span>Juros e multas recolhidos</span>
             </div>

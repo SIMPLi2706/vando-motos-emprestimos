@@ -329,8 +329,8 @@ export function renderInstallments(options = {}) {
                     ${Number(item.loan?.installmentsCount) === 1 ? 'Única' : `Parc. #${item.number}`}
                   </span>
                 </div>
-                <div style="font-size: 0.76rem; font-weight: 700; color: ${item.isOverdue ? 'var(--red)' : item.isToday ? 'var(--yellow)' : 'var(--text-300)'};">
-                  🗓️ ${formatDate(item.dueDate)}
+                <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; color: ${item.isOverdue ? 'var(--red)' : item.isToday ? 'var(--yellow)' : 'var(--text-300)'};">
+                  ${icon('calendar', 12)} ${formatDate(item.dueDate)}
                 </div>
               </div>
 
@@ -340,10 +340,10 @@ export function renderInstallments(options = {}) {
                   <div class="mcard-sub">${escapeHtml(item.client.phone || item.client.cpf || '')}</div>
                 </div>
                 <div style="text-align: right; flex-shrink: 0;">
-                  <div style="font-size: 1.15rem; font-weight: 800; color: ${item.isOverdue ? 'var(--red)' : item.status === 'paid' ? 'var(--green)' : 'var(--yellow)'};">
+                  <div style="font-size: 1.12rem; font-weight: 700; font-variant-numeric: tabular-nums; color: ${item.isOverdue ? 'var(--red)' : item.status === 'paid' ? 'var(--green)' : 'var(--yellow)'};">
                     ${item.isOverdue ? formatBRL(item.lateCharges.totalUpdatedAmount) : formatBRL(item.installmentAmount)}
                   </div>
-                  ${item.isOverdue ? `<div style="font-size: 0.68rem; color: var(--text-400);">Orig: ${formatBRL(item.installmentAmount)}</div>` : ''}
+                  ${item.isOverdue ? `<div style="font-size: 0.68rem; color: var(--text-400); font-variant-numeric: tabular-nums;">Orig: ${formatBRL(item.installmentAmount)}</div>` : ''}
                 </div>
               </div>
 

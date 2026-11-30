@@ -102,7 +102,7 @@ export function renderDashboard() {
         <div class="dhf-stats-grid">
           <div class="dhf-stat-item">
             <span class="dhf-stat-label">Lucro Previsto</span>
-            <span class="dhf-stat-val text-indigo">+${formatBRL(lucroPrevisto)}</span>
+            <span class="dhf-stat-val text-yellow">+${formatBRL(lucroPrevisto)}</span>
           </div>
           <div class="dhf-stat-item">
             <span class="dhf-stat-label">Recebido Mês</span>
@@ -147,35 +147,35 @@ export function renderDashboard() {
         </div>
       ` : ''}
 
-      <!-- 4. Lucro & Rentabilidade Retrátil (Toque para Ver Indicadores) -->
-      <div class="card" style="margin-bottom: 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(245, 197, 24, 0.25);">
+      <!-- 4. Lucro & Rentabilidade Retrátil -->
+      <div class="card" style="margin-bottom: 14px; padding: 12px 14px; border-radius: var(--r-md); border-left: 3px solid var(--yellow);">
         <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" id="m-btn-toggle-juros">
           <div style="display: flex; align-items: center; gap: 8px;">
             <span style="color: var(--yellow);">${icon('trendingUp', 16)}</span>
             <div>
-              <strong style="font-size: 0.85rem; color: #fff;">Lucro & Rentabilidade Seu Vando</strong>
-              <div style="font-size: 0.72rem; color: var(--emerald-400);">+${interestStats.rentabilidadeRealMensal.toFixed(2)}% a.m. • ${formatBRL(interestStats.jurosRecebidosMes)} no mês</div>
+              <strong style="font-size: 0.85rem; font-weight: 600; color: var(--text-100);">Rentabilidade da Carteira</strong>
+              <div style="font-size: 0.72rem; color: var(--green-light);">+${interestStats.rentabilidadeRealMensal.toFixed(2)}% a.m. • ${formatBRL(interestStats.jurosRecebidosMes)} no mês</div>
             </div>
           </div>
           <span id="m-arrow-juros" style="font-size: 0.9rem; color: var(--text-400); transition: transform 0.2s;">▾</span>
         </div>
-        <div id="m-content-juros" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06);">
+        <div id="m-content-juros" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-soft);">
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-            <div style="background: var(--bg-1); padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="background: var(--bg-1); padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--border-soft);">
               <div style="font-size: 0.65rem; color: var(--text-400); text-transform: uppercase;">Juros do Mês</div>
-              <div style="font-size: 1.05rem; font-weight: 800; color: var(--green); margin-top: 2px;">${formatBRL(interestStats.jurosRecebidosMes)}</div>
+              <div style="font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--green); margin-top: 2px;">${formatBRL(interestStats.jurosRecebidosMes)}</div>
             </div>
-            <div style="background: var(--bg-1); padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="background: var(--bg-1); padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--border-soft);">
               <div style="font-size: 0.65rem; color: var(--text-400); text-transform: uppercase;">Projeção (30d)</div>
-              <div style="font-size: 1.05rem; font-weight: 800; color: #fff; margin-top: 2px;">${formatBRL(interestStats.jurosProjetados30Dias)}</div>
+              <div style="font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-100); margin-top: 2px;">${formatBRL(interestStats.jurosProjetados30Dias)}</div>
             </div>
-            <div style="background: var(--bg-1); padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="background: var(--bg-1); padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--border-soft);">
               <div style="font-size: 0.65rem; color: var(--text-400); text-transform: uppercase;">Amortizado (Mês)</div>
-              <div style="font-size: 1.05rem; font-weight: 800; color: var(--emerald-400); margin-top: 2px;">${formatBRL(interestStats.principalRecebidoMes)}</div>
+              <div style="font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--green-light); margin-top: 2px;">${formatBRL(interestStats.principalRecebidoMes)}</div>
             </div>
-            <div style="background: var(--bg-1); padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="background: var(--bg-1); padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--border-soft);">
               <div style="font-size: 0.65rem; color: var(--text-400); text-transform: uppercase;">Rentabilidade</div>
-              <div style="font-size: 1.05rem; font-weight: 800; color: var(--yellow); margin-top: 2px;">${interestStats.rentabilidadeRealMensal.toFixed(2)}% <span style="font-size: 0.7rem; font-weight: 600;">a.m.</span></div>
+              <div style="font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--yellow); margin-top: 2px;">${interestStats.rentabilidadeRealMensal.toFixed(2)}% <span style="font-size: 0.7rem; font-weight: 500;">a.m.</span></div>
             </div>
           </div>
         </div>
@@ -330,53 +330,53 @@ export function renderDashboard() {
     </div>
 
     <!-- Painel Executivo de Rentabilidade e Gestão de Juros -->
-    <div class="card" style="margin-bottom: 24px; border: 1px solid rgba(245, 197, 24, 0.25); background: linear-gradient(180deg, rgba(245, 197, 24, 0.04) 0%, rgba(18, 18, 20, 0.95) 100%);">
-      <div class="card-header" style="border-bottom: 1px solid var(--border-soft); padding: 16px 20px;">
+    <div class="card" style="margin-bottom: 24px; border-left: 3px solid var(--yellow);">
+      <div class="card-header" style="border-bottom: 1px solid var(--border-soft); padding: 14px 18px;">
         <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; flex-wrap: wrap; gap: 8px;">
           <div>
-            <h3 class="card-title" style="display: flex; align-items: center; gap: 8px; font-size: 1rem; color: #fff;">
-              ${icon('trendingUp', 18)} Gestão de Juros e Rentabilidade do Capital
+            <h3 class="card-title" style="display: flex; align-items: center; gap: 8px; font-size: 0.96rem; color: var(--text-100);">
+              ${icon('trendingUp', 17)} Gestão de Juros e Rentabilidade do Capital
             </h3>
             <p class="card-subtitle" style="margin-top: 2px;">Demonstrativo de lucros em juros, rolagem e retorno sobre capital na rua</p>
           </div>
-          <span class="badge badge-paid" style="font-size: 0.72rem; letter-spacing: 0.05em; background: rgba(16, 185, 129, 0.15); color: var(--emerald-400); border-color: rgba(16, 185, 129, 0.3);">
+          <span class="badge badge-paid" style="font-size: 0.7rem; letter-spacing: 0.04em;">
             Retorno Real: +${interestStats.rentabilidadeRealMensal.toFixed(2)}% a.m.
           </span>
         </div>
       </div>
-      <div class="card-body" style="padding: 16px 20px;">
+      <div class="card-body" style="padding: 16px 18px;">
         <div class="kpi-grid dashboard-interest-kpis" style="margin-bottom: 0;">
           
-          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: 4px; padding: 14px;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Juros Realizados no Mês</div>
-            <div style="font-size: 1.35rem; font-weight: 800; color: var(--green); margin-top: 4px;">
+          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: var(--r-sm); padding: 14px;">
+            <div style="font-size: 0.7rem; font-weight: 600; color: var(--text-400); text-transform: uppercase; letter-spacing: 0.04em;">Juros Realizados no Mês</div>
+            <div style="font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--green); margin-top: 4px;">
               ${formatBRL(interestStats.jurosRecebidosMes)}
             </div>
-            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">Lucro líquido de juros quitados</div>
+            <div style="font-size: 0.72rem; color: var(--text-500); margin-top: 4px;">Lucro líquido de juros quitados</div>
           </div>
 
-          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: 4px; padding: 14px;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Rentabilidade Mensal</div>
-            <div style="font-size: 1.35rem; font-weight: 800; color: var(--yellow); margin-top: 4px;">
-              ${interestStats.rentabilidadeRealMensal.toFixed(2)}% <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted);">a.m.</span>
+          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: var(--r-sm); padding: 14px;">
+            <div style="font-size: 0.7rem; font-weight: 600; color: var(--text-400); text-transform: uppercase; letter-spacing: 0.04em;">Rentabilidade Mensal</div>
+            <div style="font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--yellow); margin-top: 4px;">
+              ${interestStats.rentabilidadeRealMensal.toFixed(2)}% <span style="font-size: 0.82rem; font-weight: 500; color: var(--text-400);">a.m.</span>
             </div>
-            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">Lucro s/ capital alocado</div>
+            <div style="font-size: 0.72rem; color: var(--text-500); margin-top: 4px;">Lucro s/ capital alocado</div>
           </div>
 
-          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: 4px; padding: 14px;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Projeção de Juros (30d)</div>
-            <div style="font-size: 1.35rem; font-weight: 800; color: #fff; margin-top: 4px;">
+          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: var(--r-sm); padding: 14px;">
+            <div style="font-size: 0.7rem; font-weight: 600; color: var(--text-400); text-transform: uppercase; letter-spacing: 0.04em;">Projeção de Juros (30d)</div>
+            <div style="font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-100); margin-top: 4px;">
               ${formatBRL(interestStats.jurosProjetados30Dias)}
             </div>
-            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">Juros vincendos no próximo mês</div>
+            <div style="font-size: 0.72rem; color: var(--text-500); margin-top: 4px;">Juros vincendos no próximo mês</div>
           </div>
 
-          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: 4px; padding: 14px;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Principal Amortizado (Mês)</div>
-            <div style="font-size: 1.35rem; font-weight: 800; color: var(--emerald-400); margin-top: 4px;">
+          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: var(--r-sm); padding: 14px;">
+            <div style="font-size: 0.7rem; font-weight: 600; color: var(--text-400); text-transform: uppercase; letter-spacing: 0.04em;">Principal Amortizado (Mês)</div>
+            <div style="font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--green-light); margin-top: 4px;">
               ${formatBRL(interestStats.principalRecebidoMes)}
             </div>
-            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">Capital recuperado de volta</div>
+            <div style="font-size: 0.72rem; color: var(--text-500); margin-top: 4px;">Capital recuperado de volta</div>
           </div>
 
         </div>
