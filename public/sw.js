@@ -1,8 +1,8 @@
 // public/sw.js
 // Service Worker para Gestão de Crédito & Finanças - PWA Offline & Auto-Update
-// Versão do Cache: v20 (Correção definitiva de sincronização Supabase, baixas e exclusões)
+// Versão do Cache: v21 (Auto-update em primeiro plano no PWA + sincronização protegida)
 
-const CACHE_NAME = 'vandomotos-fintech-v20';
+const CACHE_NAME = 'vandomotos-fintech-v21';
 
 const PRECACHE_ASSETS = [
   '/',

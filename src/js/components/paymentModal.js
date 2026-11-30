@@ -91,7 +91,7 @@ export function createPaymentModal() {
               <!-- Amortização opcional de parte do capital -->
               <div class="form-group" style="margin-bottom: 0; padding-top: 8px; border-top: 1px dashed rgba(245, 197, 24, 0.25);">
                 <label class="form-label" style="font-size: 0.76rem; color: var(--text-300);">Amortização Parcial do Capital (Opcional - R$)</label>
-                <input type="number" inputmode="decimal" class="form-control" id="pay-rollover-amort-input" value="0" min="0" step="10" placeholder="0,00" style="font-size: 0.95rem;">
+                <input type="number" inputmode="decimal" class="form-control" id="pay-rollover-amort-input" value="0" min="0" step="0.01" placeholder="0,00" style="font-size: 0.95rem;">
                 <small style="font-size: 0.72rem; color: var(--text-400); margin-top: 3px; display: block;">Se o cliente pagar um valor além dos juros para abater na dívida principal.</small>
               </div>
             </div>
@@ -406,7 +406,7 @@ export function createPaymentModal() {
     modal.querySelector('#pay-comp-amort').textContent = formatBRL(amortVal);
     modal.querySelector('#pay-comp-interest').textContent = formatBRL(interestVal);
     modal.querySelector('#pay-rollover-principal-txt').textContent = formatBRL(amortVal);
-    modal.querySelector('#pay-rollover-new-date').value = addMonths(inst.dueDate, 1);
+    modal.querySelector('#pay-rollover-new-date').value = formatDateForInput(addMonths(inst.dueDate || formatDateForInput(), 1));
     const amortInput = modal.querySelector('#pay-rollover-amort-input');
     if (amortInput) amortInput.value = '0';
 

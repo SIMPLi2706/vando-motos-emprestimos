@@ -474,7 +474,7 @@ state.onCloudSync(() => {
 });
 
 // Versão da Aplicação e Gestão de Cache PWA
-const CURRENT_APP_VERSION = '3.2.5';
+const CURRENT_APP_VERSION = '3.2.6';
 try {
   const lastVersion = localStorage.getItem('vando_app_version');
   if (lastVersion !== CURRENT_APP_VERSION) {
@@ -512,8 +512,14 @@ window.forceCleanAppUpdate = async () => {
 
 // Registra Service Worker (PWA para Celular e Computador) com Auto-Update
 if ('serviceWorker' in navigator) {
+  let swReg = null;
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then((reg) => {
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
+      swReg = reg;
+      // Ativa imediatamente caso já exista um SW aguardando
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
       // Força verificação imediata de nova versão no servidor
       reg.update().catch(() => {});
 
@@ -532,6 +538,23 @@ if ('serviceWorker' in navigator) {
       console.log('SW registration error:', err);
     });
   });
+
+  // Quando o PWA volta para o primeiro plano, verifica atualização e sincroniza da nuvem
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      if (swReg) swReg.update().catch(() => {});
+      if (!isPublicSigningMode && isAuthenticated()) {
+        state.syncFromSupabase().catch(() => {});
+      }
+    }
+  });
+
+  // Verificação periódica em abas que permanecem abertas por muito tempo
+  setInterval(() => {
+    if (swReg && document.visibilityState === 'visible') {
+      swReg.update().catch(() => {});
+    }
+  }, 60000);
 
   // Quando um Service Worker existente é substituído por uma nova versão, recarrega automaticamente
   const hadController = !!navigator.serviceWorker.controller;
