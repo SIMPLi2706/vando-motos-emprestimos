@@ -362,7 +362,7 @@ export function renderReports() {
         <button class="btn btn-secondary btn-sm" id="btn-print-reports" title="Imprimir Relatório Analítico">
           ${icon('print', 14)} Imprimir
         </button>
-        <button class="btn btn-secondary btn-sm" id="btn-generate-interest-pdf" title="Gerar PDF Exclusivo de Recebimento de Juros" style="color: var(--yellow); border-color: rgba(245, 197, 24, 0.35);">
+        <button class="btn btn-secondary btn-sm" id="btn-generate-interest-pdf" title="Gerar PDF Exclusivo de Recebimento de Juros">
           ${icon('trendingUp', 14)} PDF Só Juros
         </button>
         <button class="btn btn-primary btn-sm" id="btn-generate-pdf-report" title="Gerar Relatório Oficial Mensal em PDF">
@@ -375,10 +375,10 @@ export function renderReports() {
     <div class="card reports-filter-card" style="margin-bottom: 20px;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; cursor: pointer;" id="rep-mobile-filter-toggle">
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="color: var(--yellow);">${icon('filter', 16)}</span>
+          <span style="color: var(--text-300);">${icon('filter', 16)}</span>
           <div>
-            <strong style="font-size: 0.92rem; color: #fff;">Filtros & Seleção de Período</strong>
-            <div style="font-size: 0.72rem; color: var(--yellow);" id="rep-filter-summary-badge">Período: Este Mês • Todos os Clientes</div>
+            <strong style="font-size: 0.92rem; color: var(--text-100);">Filtros & Seleção de Período</strong>
+            <div style="font-size: 0.72rem; color: var(--text-400);" id="rep-filter-summary-badge">Período: Este Mês • Todos os Clientes</div>
           </div>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
@@ -492,7 +492,7 @@ export function renderReports() {
         <div class="proj-grid">
           <div class="proj-box">
             <span class="proj-label">Próximos 7 dias</span>
-            <strong class="proj-val text-yellow">${formatBRL(proj.next7Days)}</strong>
+            <strong class="proj-val" style="color: var(--text-100);">${formatBRL(proj.next7Days)}</strong>
           </div>
           <div class="proj-box">
             <span class="proj-label">Próximos 15 dias</span>
@@ -756,7 +756,7 @@ export function renderReports() {
             <div class="kpi-header">
               <span class="kpi-label">Capital Emprestado</span>
             </div>
-            <div class="kpi-value text-yellow">${formatBRL(sumOutflows)}</div>
+            <div class="kpi-value">${formatBRL(sumOutflows)}</div>
             <div class="kpi-footer">
               <span>Saídas e concessões no período</span>
             </div>
@@ -766,7 +766,7 @@ export function renderReports() {
             <div class="kpi-header">
               <span class="kpi-label">Lucro / Juros Realizados</span>
             </div>
-            <div class="kpi-value text-yellow">${formatBRL(sumInterestProfit)}</div>
+            <div class="kpi-value text-green">${formatBRL(sumInterestProfit)}</div>
             <div class="kpi-footer">
               <span>Juros e multas recolhidos</span>
             </div>

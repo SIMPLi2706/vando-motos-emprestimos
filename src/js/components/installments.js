@@ -200,10 +200,10 @@ export function renderInstallments(options = {}) {
         `;
       } else if (item.isToday) {
         badgeHtml = `<span class="badge badge-today">Hoje</span>`;
-        amountDisplay = `<span style="font-weight: 700; color: var(--yellow);">${formatBRL(item.installmentAmount)}</span>`;
+        amountDisplay = `<span style="font-weight: 600; color: var(--text-100); font-variant-numeric: tabular-nums;">${formatBRL(item.installmentAmount)}</span>`;
       } else if (item.isUpcoming) {
-        badgeHtml = `<span class="badge" style="background: rgba(245, 197, 24, 0.16); color: var(--yellow); border: 1px solid rgba(245, 197, 24, 0.4);">Em Breve</span>`;
-        amountDisplay = `<span style="font-weight: 700; color: var(--yellow);">${formatBRL(item.installmentAmount)}</span>`;
+        badgeHtml = `<span class="badge" style="background: var(--bg-3); color: var(--yellow); border: 1px solid var(--border-mid);">Em Breve</span>`;
+        amountDisplay = `<span style="font-weight: 600; color: var(--text-100); font-variant-numeric: tabular-nums;">${formatBRL(item.installmentAmount)}</span>`;
       } else if (item.status === 'partial') {
         const saldoRestante = Number(item.installmentAmount) - Number(item.paidAmount);
         badgeHtml = `<span class="badge badge-partial">Parcial</span>`;
@@ -302,7 +302,7 @@ export function renderInstallments(options = {}) {
                     ${Number(item.loan?.installmentsCount) === 1 ? 'Única' : `Parc. ${item.number}`}
                   </span>
                 </div>
-                <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; color: ${item.isOverdue ? 'var(--red)' : item.isToday ? 'var(--yellow)' : 'var(--text-300)'};">
+                <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; color: ${item.isOverdue ? 'var(--red)' : item.isToday ? 'var(--text-100)' : 'var(--text-300)'};">
                   ${icon('calendar', 12)} ${formatDate(item.dueDate)}
                 </div>
               </div>
@@ -313,7 +313,7 @@ export function renderInstallments(options = {}) {
                   <div class="mcard-sub">${escapeHtml(item.client.phone || item.client.cpf || '')}</div>
                 </div>
                 <div style="text-align: right; flex-shrink: 0;">
-                  <div style="font-size: 1.12rem; font-weight: 700; font-variant-numeric: tabular-nums; color: ${item.isOverdue ? 'var(--red)' : item.status === 'paid' ? 'var(--green)' : 'var(--yellow)'};">
+                  <div style="font-size: 1.08rem; font-weight: 600; font-variant-numeric: tabular-nums; color: ${item.isOverdue ? 'var(--red)' : item.status === 'paid' ? 'var(--green)' : 'var(--text-100)'};">
                     ${item.isOverdue ? formatBRL(item.lateCharges.totalUpdatedAmount) : formatBRL(item.installmentAmount)}
                   </div>
                   ${item.isOverdue ? `<div style="font-size: 0.68rem; color: var(--text-400); font-variant-numeric: tabular-nums;">Orig: ${formatBRL(item.installmentAmount)}</div>` : ''}

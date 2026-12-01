@@ -10,37 +10,37 @@
    ============================================================ */
 :root {
   color-scheme: dark;
-  /* Brand Accent - Ouro Institucional Satinado */
-  --yellow:        #e0b422;
-  --yellow-light:  #ebc43d;
-  --yellow-hover:  #cfa318;
-  --yellow-dark:   #a37e10;
-  --yellow-glow:   rgba(224, 180, 34, 0.16);
-  --yellow-subtle: rgba(224, 180, 34, 0.09);
-  --yellow-border: rgba(224, 180, 34, 0.30);
+  /* Brand Accent - Champagne Satin Gold */
+  --yellow:        #d4aa3b;
+  --yellow-light:  #e2ba4f;
+  --yellow-hover:  #c0962a;
+  --yellow-dark:   #97731b;
+  --yellow-glow:   rgba(212, 170, 59, 0.14);
+  --yellow-subtle: rgba(212, 170, 59, 0.08);
+  --yellow-border: rgba(212, 170, 59, 0.26);
 
-  /* Matte Graphite Surface Hierarchy */
-  --bg-0: #0a0b0f;
-  --bg-1: #111318;
-  --bg-2: #161921;
-  --bg-3: #1d212b;
-  --bg-4: #252a36;
-  --bg-5: #303645;
+  /* True Neutral Carbon Scale (Zero Muddy Blue) */
+  --bg-0: #09090b;
+  --bg-1: #101014;
+  --bg-2: #16161b;
+  --bg-3: #1e1e24;
+  --bg-4: #27272f;
+  --bg-5: #32323c;
 
   /* Typography Colors */
-  --text-100: #f8fafc;
-  --text-200: #e2e8f0;
-  --text-300: #cbd5e1;
-  --text-400: #8e9bab;
-  --text-500: #647282;
-  --text-muted: #8e9bab;
+  --text-100: #fafafa;
+  --text-200: #e4e4e7;
+  --text-300: #a1a1aa;
+  --text-400: #80808b;
+  --text-500: #60606b;
+  --text-muted: #80808b;
 
   /* Structural Hairline Borders */
-  --border-soft: rgba(255, 255, 255, 0.08);
-  --border-mid:  rgba(255, 255, 255, 0.14);
-  --border-hot:  rgba(224, 180, 34, 0.45);
+  --border-soft: rgba(255, 255, 255, 0.075);
+  --border-mid:  rgba(255, 255, 255, 0.13);
+  --border-hot:  rgba(212, 170, 59, 0.42);
 
-  /* Status Tokens */
+  /* Status Tokens (Calm Institutional) */
   --green:       #16a36e;
   --green-light: #34c38f;
   --emerald-400: #34c38f;
@@ -877,9 +877,9 @@ body.modal-open #app {
 .kpi-icon-rose    { background: var(--bg-3); color: var(--red); border-color: rgba(220, 76, 84, 0.25); }
 
 .kpi-value {
-  font-size: clamp(1.15rem, 2.3vw, 1.42rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.22rem, 2.3vw, 1.52rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
   color: var(--text-100);
   line-height: 1.2;
@@ -1342,10 +1342,10 @@ body.modal-open #app {
 }
 
 .tab-btn.active {
-  background: var(--yellow);
-  color: #0b0c10;
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 1px 2px rgba(0, 0, 0, 0.3);
+  background: var(--bg-4);
+  color: var(--text-100);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* Search Bar Wrap */
@@ -1488,10 +1488,10 @@ body.modal-open #app {
 }
 
 .rep-period-chip.active {
-  background: var(--yellow) !important;
-  color: #0b0c10 !important;
+  background: #f4f4f6 !important;
+  color: #09090b !important;
   font-weight: 600 !important;
-  border-color: var(--yellow) !important;
+  border-color: #f4f4f6 !important;
 }
 
 /* Badges */
@@ -1616,9 +1616,9 @@ body.modal-open #app {
 }
 
 .rate-chip.active {
-  background: var(--yellow);
-  color: #0b0c10;
-  border-color: var(--yellow);
+  background: #f4f4f6;
+  color: #09090b;
+  border-color: #f4f4f6;
   font-weight: 600;
 }
 
@@ -1660,16 +1660,16 @@ body.modal-open #app {
 }
 
 .pill-btn.active {
-  background: var(--yellow);
-  color: #0b0c10;
-  border-color: var(--yellow);
+  background: #f4f4f6;
+  color: #09090b;
+  border-color: #f4f4f6;
 }
 
 /* Painel de Resumo da Simulação */
 .sim-hero-box {
   background: var(--bg-1);
   border: 1px solid var(--border-mid);
-  border-left: 3px solid var(--yellow);
+  border-top: 2px solid var(--yellow);
   border-radius: var(--r-md);
   padding: 15px 16px;
   margin: 14px 0 12px 0;
@@ -1695,10 +1695,10 @@ body.modal-open #app {
 
 .sim-hero-value {
   font-size: 1.5rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--yellow);
-  letter-spacing: -0.02em;
+  color: var(--text-100);
+  letter-spacing: -0.025em;
   line-height: 1.2;
 }
 
@@ -3077,7 +3077,7 @@ body.modal-open #app {
   }
 
   .bottom-nav-item.active {
-    color: var(--yellow);
+    color: var(--text-100);
   }
 
   .bottom-nav-item.active .bottom-nav-icon svg {
@@ -5925,12 +5925,11 @@ html, body {
 
 /* 3. Cartão Principal de Carteira Mobile */
 .dash-hero-fintech {
-  background: linear-gradient(180deg, #1b1f29 0%, #14171f 100%);
+  background: linear-gradient(180deg, #17171d 0%, #121216 100%);
   border: 1px solid var(--border-mid);
-  border-top: 2px solid var(--yellow);
-  border-radius: var(--r-lg);
-  padding: 16px;
-  margin-bottom: 14px;
+  border-radius: 14px;
+  padding: 18px 16px;
+  margin-bottom: 16px;
   box-shadow: var(--shadow-md);
   position: relative;
 }
@@ -5943,7 +5942,7 @@ html, body {
 }
 
 .dhf-label {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -5951,21 +5950,21 @@ html, body {
 }
 
 .dhf-badge {
-  font-size: 0.68rem;
-  padding: 2px 8px;
+  font-size: 0.67rem;
+  padding: 2px 7px;
   border-radius: var(--r-xs);
   background: var(--bg-3);
-  color: var(--green-light);
-  border: 1px solid rgba(24, 169, 116, 0.28);
-  font-weight: 600;
+  color: var(--text-300);
+  border: 1px solid var(--border-soft);
+  font-weight: 500;
 }
 
 .dhf-value {
-  font-size: 1.9rem;
-  font-weight: 700;
+  font-size: 2rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--text-100);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   line-height: 1.15;
   margin-bottom: 14px;
 }
@@ -5984,72 +5983,72 @@ html, body {
 }
 
 .dhf-stat-label {
-  font-size: 0.65rem;
+  font-size: 0.64rem;
   color: var(--text-400);
-  font-weight: 600;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
 }
 
 .dhf-stat-val {
-  font-size: 0.92rem;
-  font-weight: 700;
+  font-size: 0.9rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   margin-top: 2px;
 }
 
-/* 4. Barra de Ações Rápidas Mobile */
+/* 4. Barra de Ações Rápidas Mobile (estilo banco digital nativo) */
 .quick-actions-bar-mobile {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: 6px;
+  margin-bottom: 16px;
 }
 
 .qab-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  background: var(--bg-2);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--r-md);
-  padding: 10px 4px;
+  justify-content: flex-start;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
   cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease;
-  min-height: 64px;
+  transition: transform 0.12s ease;
+  min-height: 62px;
 }
 
 .qab-item:active {
-  background: var(--bg-3);
-  border-color: var(--border-mid);
+  transform: scale(0.95);
 }
 
 .qab-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--r-sm);
-  background: var(--bg-3);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--bg-2);
   border: 1px solid var(--border-soft);
-  color: var(--yellow);
+  color: var(--text-200);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 5px;
+  margin-bottom: 6px;
+  box-shadow: var(--shadow-sm);
 }
 
 .qab-icon--primary {
   background: var(--yellow);
-  border-color: var(--yellow);
-  color: #0b0c10;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #09090b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
 .qab-label {
   font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-200);
+  font-weight: 500;
+  color: var(--text-300);
   text-align: center;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
 /* 5. Segmented Bar para Mobile Dashboard */
@@ -6057,7 +6056,7 @@ html, body {
   display: flex;
   background: var(--bg-1);
   border: 1px solid var(--border-soft);
-  border-radius: var(--r-md);
+  border-radius: 9px;
   padding: 3px;
   gap: 3px;
   margin-bottom: 12px;
@@ -6066,11 +6065,11 @@ html, body {
 .dash-seg-btn {
   flex: 1;
   padding: 7px 4px;
-  border-radius: var(--r-sm);
-  border: none;
+  border-radius: 6px;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-400);
-  font-size: 0.73rem;
+  font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease;
@@ -6079,8 +6078,10 @@ html, body {
 }
 
 .dash-seg-btn.active {
-  background: var(--yellow);
-  color: #0b0c10;
+  background: var(--bg-4);
+  color: var(--text-100);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* 6. Clean Mobile Card System (Clientes, Parcelas, Contratos) */
@@ -6238,8 +6239,12 @@ html, body {
   /* Form chips no mobile */
   .rate-quick-chips,
   .installment-pills,
+  .amount-quick-chips {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
   .val-chips-bar,
-  .amount-quick-chips,
   .filter-periods-wrap {
     display: flex !important;
     flex-wrap: nowrap !important;
@@ -6249,10 +6254,7 @@ html, body {
     padding-bottom: 4px !important;
     scrollbar-width: none !important;
   }
-  .rate-quick-chips::-webkit-scrollbar,
-  .installment-pills::-webkit-scrollbar,
   .val-chips-bar::-webkit-scrollbar,
-  .amount-quick-chips::-webkit-scrollbar,
   .filter-periods-wrap::-webkit-scrollbar {
     display: none !important;
   }

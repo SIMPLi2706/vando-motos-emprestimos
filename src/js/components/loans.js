@@ -54,7 +54,7 @@ export function renderLoans(options = {}) {
             <div class="form-group">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                 <label class="form-label" style="margin-bottom: 0;">Valor do Empréstimo *</label>
-                <span class="sim-val-hint text-yellow" id="sim-val-display" style="font-size: 0.88rem; font-weight: 700;">R$ 1.000,00</span>
+                <span class="sim-val-hint" id="sim-val-display" style="font-size: 0.88rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-100);">R$ 1.000,00</span>
               </div>
               <input type="number" inputmode="decimal" class="form-control" id="sim-valor" value="1000" min="10" step="10" required>
               <div class="amount-quick-chips">
@@ -91,7 +91,7 @@ export function renderLoans(options = {}) {
             <div class="form-group">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                 <label class="form-label" style="margin-bottom: 0;">Quantidade de Parcelas *</label>
-                <span class="sim-parcelas-hint text-yellow" id="sim-parcelas-display" style="font-size: 0.88rem; font-weight: 700;">1x (Pagamento Único)</span>
+                <span class="sim-parcelas-hint" id="sim-parcelas-display" style="font-size: 0.88rem; font-weight: 600; color: var(--text-200);">1x (Pagamento Único)</span>
               </div>
               <div class="installment-pills">
                 <button type="button" class="pill-btn active" data-n="1">1x (Única)</button>
@@ -275,11 +275,11 @@ export function renderLoans(options = {}) {
           <div class="kpi-grid" style="margin-bottom: 14px;">
             <div class="kpi-card" style="padding: 10px 12px;">
               <span class="kpi-label">Total a Receber</span>
-              <div class="kpi-value text-green" id="sim-total-pagar">R$ 0,00</div>
+              <div class="kpi-value" id="sim-total-pagar" style="color: var(--text-100);">R$ 0,00</div>
             </div>
             <div class="kpi-card" style="padding: 10px 12px;">
               <span class="kpi-label">Total de Juros</span>
-              <div class="kpi-value text-yellow" id="sim-total-juros">R$ 0,00</div>
+              <div class="kpi-value text-green" id="sim-total-juros">R$ 0,00</div>
             </div>
           </div>
 
@@ -419,7 +419,7 @@ export function renderLoans(options = {}) {
     tbody.innerHTML = res.schedule.map(item => `
       <tr>
         <td data-label="Nº">
-          <div class="td-cell-val" style="align-items: flex-start; font-weight: 800; color: var(--yellow);">
+          <div class="td-cell-val" style="align-items: flex-start; font-weight: 600; color: var(--text-200);">
             ${parcelas === 1 ? 'Única (#1)' : `#${item.number}`}
           </div>
         </td>
@@ -427,10 +427,10 @@ export function renderLoans(options = {}) {
           <div class="td-cell-val">${formatDate(item.dueDate)}</div>
         </td>
         <td data-label="Parcela">
-          <div class="td-cell-val" style="font-weight: 800; color: var(--green);">${formatBRL(item.installmentAmount)}</div>
+          <div class="td-cell-val" style="font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-100);">${formatBRL(item.installmentAmount)}</div>
         </td>
         <td data-label="Juros">
-          <div class="td-cell-val" style="color: var(--yellow);">${formatBRL(item.interestAmount)}</div>
+          <div class="td-cell-val" style="font-variant-numeric: tabular-nums; color: var(--green-light);">${formatBRL(item.interestAmount)}</div>
         </td>
         <td data-label="Amortização">
           <div class="td-cell-val">${formatBRL(item.amortizationAmount)}</div>

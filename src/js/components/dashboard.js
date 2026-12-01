@@ -98,11 +98,11 @@ export function renderDashboard() {
           <span class="dhf-label">Capital Alocado (Na Rua)</span>
           <span class="dhf-badge">Padrão 20%</span>
         </div>
-        <div class="dhf-value text-yellow">${formatBRL(capitalNaRua)}</div>
+        <div class="dhf-value">${formatBRL(capitalNaRua)}</div>
         <div class="dhf-stats-grid">
           <div class="dhf-stat-item">
             <span class="dhf-stat-label">Lucro Previsto</span>
-            <span class="dhf-stat-val text-yellow">+${formatBRL(lucroPrevisto)}</span>
+            <span class="dhf-stat-val" style="color: var(--text-100);">+${formatBRL(lucroPrevisto)}</span>
           </div>
           <div class="dhf-stat-item">
             <span class="dhf-stat-label">Recebido Mês</span>
@@ -148,10 +148,10 @@ export function renderDashboard() {
       ` : ''}
 
       <!-- 4. Rentabilidade Retrátil -->
-      <div class="card" style="margin-bottom: 14px; padding: 12px 14px; border-radius: var(--r-md);">
+      <div style="margin-bottom: 14px; padding: 11px 2px; border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft);">
         <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" id="m-btn-toggle-juros">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="color: var(--yellow);">${icon('trendingUp', 16)}</span>
+            <span style="color: var(--text-300);">${icon('trendingUp', 16)}</span>
             <div>
               <strong style="font-size: 0.84rem; font-weight: 600; color: var(--text-100);">Rentabilidade da Carteira</strong>
               <div style="font-size: 0.72rem; color: var(--green-light);">+${interestStats.rentabilidadeRealMensal.toFixed(2)}% a.m. • ${formatBRL(interestStats.jurosRecebidosMes)} no mês</div>
@@ -247,7 +247,7 @@ export function renderDashboard() {
         <div class="kpi-header">
           <span class="kpi-label">Capital na Rua</span>
         </div>
-        <div class="kpi-value text-yellow">${formatBRL(capitalNaRua)}</div>
+        <div class="kpi-value">${formatBRL(capitalNaRua)}</div>
         <div class="kpi-footer">
           <span>Capital emprestado ativo</span>
         </div>
@@ -300,7 +300,7 @@ export function renderDashboard() {
         </div>
         <div class="metrics-strip-cell">
           <div class="metrics-strip-label">Rentabilidade</div>
-          <div class="metrics-strip-val text-yellow">${interestStats.rentabilidadeRealMensal.toFixed(2)}% <span style="font-size: 0.78rem; font-weight: 500; color: var(--text-400);">a.m.</span></div>
+          <div class="metrics-strip-val" style="color: var(--text-100);">${interestStats.rentabilidadeRealMensal.toFixed(2)}% <span style="font-size: 0.78rem; font-weight: 500; color: var(--text-400);">a.m.</span></div>
           <div class="metrics-strip-sub">Sobre capital ativo</div>
         </div>
         <div class="metrics-strip-cell">
@@ -338,7 +338,7 @@ export function renderDashboard() {
               <div class="due-item-card">
                 <div class="due-item-header">
                   <div class="due-item-name">${item.client.name}</div>
-                  <div class="due-item-amount text-yellow">${formatBRL(item.installmentAmount)}</div>
+                  <div class="due-item-amount">${formatBRL(item.installmentAmount)}</div>
                 </div>
                 <div class="due-item-sub">
                   Parcela nº ${item.number} • Vence hoje
@@ -476,7 +476,7 @@ export function renderDashboard() {
               <div class="due-item-card">
                 <div class="due-item-header">
                   <div class="due-item-name">${escapeHtml(item.client.name)}</div>
-                  <div class="due-item-amount text-yellow">${formatBRL(item.installmentAmount)}</div>
+                  <div class="due-item-amount">${formatBRL(item.installmentAmount)}</div>
                 </div>
                 <div class="due-item-sub">
                   Parcela nº ${item.number} • Vence em <strong>${formatDate(item.dueDate)}</strong>
@@ -581,7 +581,7 @@ export function renderDashboard() {
                   <div class="mcard-sub">${escapeHtml(item.client.phone || '')} • Parc. #${item.number}</div>
                 </div>
                 <div style="text-align: right; flex-shrink: 0;">
-                  <div style="font-size: 1.15rem; font-weight: 800; color: var(--yellow);">${formatBRL(item.installmentAmount)}</div>
+                  <div style="font-size: 1.08rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-100);">${formatBRL(item.installmentAmount)}</div>
                   <span class="badge badge-today" style="font-size: 0.65rem; padding: 2px 6px;">Vence Hoje</span>
                 </div>
               </div>
@@ -654,8 +654,8 @@ export function renderDashboard() {
                   <div class="mcard-sub">Parc. #${item.number}${item.promiseNote ? ` • "${escapeHtml(item.promiseNote)}"` : ''}</div>
                 </div>
                 <div style="text-align: right; flex-shrink: 0;">
-                  <div style="font-size: 1.05rem; font-weight: 800; color: var(--yellow);">${formatBRL(item.installmentAmount)}</div>
-                  <span class="badge" style="font-size: 0.65rem; background: rgba(245, 197, 24, 0.15); color: var(--yellow);">🗓️ ${formatDate(item.promisedDate)}</span>
+                  <div style="font-size: 1.04rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-100);">${formatBRL(item.installmentAmount)}</div>
+                  <span class="badge badge-pending" style="font-size: 0.65rem;">${formatDate(item.promisedDate)}</span>
                 </div>
               </div>
               <div class="mcard-actions-row">
@@ -677,7 +677,7 @@ export function renderDashboard() {
                   <div class="mcard-sub">Parc. #${item.number} • Vence ${formatDate(item.dueDate)}</div>
                 </div>
                 <div style="text-align: right; flex-shrink: 0;">
-                  <div style="font-size: 1.05rem; font-weight: 800; color: var(--yellow);">${formatBRL(item.installmentAmount)}</div>
+                  <div style="font-size: 1.04rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-100);">${formatBRL(item.installmentAmount)}</div>
                 </div>
               </div>
               <div class="mcard-actions-row">

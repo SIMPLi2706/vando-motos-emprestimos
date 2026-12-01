@@ -148,7 +148,7 @@ export function renderClients(options = {}) {
           </td>
           <td class="desktop-table-cell" data-label="Limite">
             <div class="td-cell-val">
-              <span style="font-weight: 700; color: var(--yellow);">${formatBRL(c.creditLimit || 0)}</span>
+              <span style="font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-100);">${formatBRL(c.creditLimit || 0)}</span>
             </div>
           </td>
           <td class="desktop-table-cell" data-label="Contratos">
@@ -197,7 +197,7 @@ export function renderClients(options = {}) {
               <div class="mcard-body-metrics">
                 <div>
                   <span style="color: var(--text-400); font-size: 0.72rem;">Limite:</span>
-                  <strong style="color: var(--yellow); font-variant-numeric: tabular-nums;">${formatBRL(c.creditLimit || 0)}</strong>
+                  <strong style="color: var(--text-100); font-weight: 600; font-variant-numeric: tabular-nums;">${formatBRL(c.creditLimit || 0)}</strong>
                 </div>
                 <div>
                   <span style="color: var(--text-400); font-size: 0.72rem;">Contratos:</span>
