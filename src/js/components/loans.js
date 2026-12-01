@@ -29,11 +29,8 @@ export function renderLoans(options = {}) {
         
         <!-- Formulário de Parâmetros -->
         <div class="card sim-card-config">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">Configurar Empréstimo</h3>
-              <p class="card-subtitle">Informe os valores para simulação em tempo real</p>
-            </div>
+          <div class="card-header" style="margin-bottom: 14px;">
+            <h3 class="card-title">Configurar Empréstimo</h3>
           </div>
 
           <form id="form-novo-emprestimo">
@@ -70,19 +67,11 @@ export function renderLoans(options = {}) {
               </div>
             </div>
 
-            <!-- Banner de Regra de Negócio Seu Vando -->
-            <div style="background: rgba(245, 197, 24, 0.08); border: 1px solid rgba(245, 197, 24, 0.28); border-radius: var(--r-sm); padding: 10px 14px; margin-bottom: 14px; display: flex; align-items: flex-start; gap: 10px;">
-              <span style="color: var(--yellow); flex-shrink: 0; margin-top: 1px;">${icon('zap', 16)}</span>
-              <div style="font-size: 0.82rem; line-height: 1.45; color: var(--text-200);">
-                <strong style="color: var(--yellow);">Modalidade Seu Vando (20% ao Mês / Rolagem):</strong> O empréstimo rende 20% de juros no vencimento. Se o devedor não tiver o valor total para quitação, ele paga <strong>apenas os 20% de juros</strong>, e o valor emprestado renova para o mês seguinte sucessivamente.
-              </div>
-            </div>
-
-            <!-- Taxa de Juros (%) - Destaque Principal -->
+            <!-- Taxa de Juros (%) -->
             <div class="form-group">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                 <label class="form-label" style="margin-bottom: 0;">Taxa de Juros (%) *</label>
-                <span class="sim-taxa-hint text-yellow" id="sim-taxa-display" style="font-size: 0.88rem; font-weight: 700;">20% (+R$ 200,00 de juros)</span>
+                <span class="sim-taxa-hint text-yellow" id="sim-taxa-display" style="font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums;">20% (+R$ 200,00 de juros)</span>
               </div>
               <input type="number" inputmode="decimal" class="form-control" id="sim-taxa" value="20" min="0" step="0.5" required placeholder="Ex: 20">
               <div class="rate-quick-chips">
@@ -92,6 +81,9 @@ export function renderLoans(options = {}) {
                 <button type="button" class="rate-chip" data-rate="25">25%</button>
                 <button type="button" class="rate-chip" data-rate="30">30%</button>
                 <button type="button" class="rate-chip" data-rate="40">40%</button>
+              </div>
+              <div style="font-size: 0.72rem; color: var(--text-500); margin-top: 6px;">
+                Padrão 20% ao mês com rolagem: pagando só os juros no vencimento, o capital renova para o mês seguinte.
               </div>
             </div>
 

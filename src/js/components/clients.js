@@ -194,26 +194,24 @@ export function renderClients(options = {}) {
                     </div>
                   </div>
                 </div>
-                <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0;">
+                <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
                   ${statusBadge}
-                  <span class="score-pill-sm" style="border-color: ${scoreInfo.color}; color: ${scoreInfo.color}; font-size: 0.68rem; padding: 1px 6px;">Score ${scoreInfo.grade}</span>
                 </div>
               </div>
 
               <div class="mcard-body-metrics">
                 <div>
                   <span style="color: var(--text-400); font-size: 0.72rem;">Limite:</span>
-                  <strong style="color: var(--yellow);">${formatBRL(c.creditLimit || 0)}</strong>
+                  <strong style="color: var(--yellow); font-variant-numeric: tabular-nums;">${formatBRL(c.creditLimit || 0)}</strong>
                 </div>
                 <div>
                   <span style="color: var(--text-400); font-size: 0.72rem;">Contratos:</span>
-                  <strong>${activeLoans.length} ativo${activeLoans.length !== 1 ? 's' : ''}</strong>
+                  <strong>${activeLoans.length}</strong>
                 </div>
-                ${c.referredBy ? `
-                  <div style="font-size: 0.72rem; color: var(--text-400);">
-                    Ind: <strong>${escapeHtml(c.referredBy)}</strong>
-                  </div>
-                ` : ''}
+                <div>
+                  <span style="color: var(--text-400); font-size: 0.72rem;">Score:</span>
+                  <strong style="color: ${scoreInfo.color};">${scoreInfo.grade}</strong>
+                </div>
               </div>
 
               <div class="mcard-actions-row">

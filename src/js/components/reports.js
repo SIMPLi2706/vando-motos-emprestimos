@@ -401,7 +401,6 @@ export function renderReports() {
           <button type="button" class="btn btn-secondary btn-sm rep-period-chip" data-period="year">Ano Atual</button>
           <button type="button" class="btn btn-secondary btn-sm rep-period-chip" data-period="all">Todo o Período</button>
         </div>
-      </div>
 
       <!-- Linha 2: Grade de Filtros Selecionáveis -->
       <div class="form-grid reports-filter-grid">

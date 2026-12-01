@@ -1,8 +1,8 @@
 // public/sw.js
 // Service Worker para Gestão de Crédito & Finanças - PWA Offline & Auto-Update
-// Versão do Cache: v23 (Visual institucional sóbrio v5.0)
+// Versão do Cache: v24 (Layout limpo desktop e mobile v5.1)
 
-const CACHE_NAME = 'vandomotos-fintech-v23';
+const CACHE_NAME = 'vandomotos-fintech-v24';
 
 const PRECACHE_ASSETS = [
   '/',

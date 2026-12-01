@@ -147,13 +147,13 @@ export function renderDashboard() {
         </div>
       ` : ''}
 
-      <!-- 4. Lucro & Rentabilidade Retrátil -->
-      <div class="card" style="margin-bottom: 14px; padding: 12px 14px; border-radius: var(--r-md); border-left: 3px solid var(--yellow);">
+      <!-- 4. Rentabilidade Retrátil -->
+      <div class="card" style="margin-bottom: 14px; padding: 12px 14px; border-radius: var(--r-md);">
         <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" id="m-btn-toggle-juros">
           <div style="display: flex; align-items: center; gap: 8px;">
             <span style="color: var(--yellow);">${icon('trendingUp', 16)}</span>
             <div>
-              <strong style="font-size: 0.85rem; font-weight: 600; color: var(--text-100);">Rentabilidade da Carteira</strong>
+              <strong style="font-size: 0.84rem; font-weight: 600; color: var(--text-100);">Rentabilidade da Carteira</strong>
               <div style="font-size: 0.72rem; color: var(--green-light);">+${interestStats.rentabilidadeRealMensal.toFixed(2)}% a.m. • ${formatBRL(interestStats.jurosRecebidosMes)} no mês</div>
             </div>
           </div>
@@ -223,39 +223,22 @@ export function renderDashboard() {
         </div>
       ` : ''}
 
-    <!-- Atalhos Rápidos Operacionais -->
-    <div class="quick-actions-bar">
-      <button class="quick-action-item" id="btn-dash-novo-emp">
-        <span class="quick-action-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </span>
-        <span class="quick-action-label">Novo Empréstimo</span>
-      </button>
-
-      <button class="quick-action-item" id="btn-dash-caixa">
-        <span class="quick-action-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="6" width="20" height="12" rx="2"></rect>
-            <circle cx="12" cy="12" r="2"></circle>
-            <path d="M6 12h.01M18 12h.01"></path>
-          </svg>
-        </span>
-        <span class="quick-action-label">Caixa do Dia</span>
-      </button>
-
-      <button class="quick-action-item" id="btn-dash-reneg">
-        <span class="quick-action-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="1 4 1 10 7 10"></polyline>
-            <polyline points="23 20 23 14 17 14"></polyline>
-            <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path>
-          </svg>
-        </span>
-        <span class="quick-action-label">Renegociar</span>
-      </button>
+    <!-- Atalhos Rápidos Operacionais (Barra Limpa) -->
+    <div class="dash-toolbar">
+      <div class="dash-toolbar-meta">
+        ${loans.filter(l => l.status === 'active').length} contrato(s) ativo(s) em carteira
+      </div>
+      <div class="dash-toolbar-actions">
+        <button class="btn btn-secondary btn-sm" id="btn-dash-reneg">
+          ${icon('refresh', 14)} Renegociar
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btn-dash-caixa">
+          ${icon('dollar', 14)} Caixa do Dia
+        </button>
+        <button class="btn btn-primary btn-sm" id="btn-dash-novo-emp">
+          ${icon('plus', 14)} Novo Empréstimo
+        </button>
+      </div>
     </div>
 
     <!-- Grade de KPIs Financeiros -->
@@ -263,12 +246,6 @@ export function renderDashboard() {
       <div class="kpi-card">
         <div class="kpi-header">
           <span class="kpi-label">Capital na Rua</span>
-          <div class="kpi-icon-wrap kpi-icon-emerald">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="1" x2="12" y2="23"></line>
-              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-            </svg>
-          </div>
         </div>
         <div class="kpi-value text-yellow">${formatBRL(capitalNaRua)}</div>
         <div class="kpi-footer">
@@ -279,12 +256,6 @@ export function renderDashboard() {
       <div class="kpi-card">
         <div class="kpi-header">
           <span class="kpi-label">Lucro Previsto</span>
-          <div class="kpi-icon-wrap kpi-icon-indigo">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
-              <polyline points="17 6 23 6 23 12"></polyline>
-            </svg>
-          </div>
         </div>
         <div class="kpi-value">${formatBRL(lucroPrevisto)}</div>
         <div class="kpi-footer">
@@ -295,15 +266,6 @@ export function renderDashboard() {
       <div class="kpi-card">
         <div class="kpi-header">
           <span class="kpi-label">Recebido no Mês</span>
-          <div class="kpi-icon-wrap kpi-icon-amber">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 12 20 22 4 22 4 12"></polyline>
-              <rect x="2" y="7" width="20" height="5"></rect>
-              <line x1="12" y1="22" x2="12" y2="7"></line>
-              <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
-              <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
-            </svg>
-          </div>
         </div>
         <div class="kpi-value text-green">${formatBRL(recebidoNoMes)}</div>
         <div class="kpi-footer">
@@ -314,13 +276,6 @@ export function renderDashboard() {
       <div class="kpi-card">
         <div class="kpi-header">
           <span class="kpi-label">Em Atraso</span>
-          <div class="kpi-icon-wrap kpi-icon-rose">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-          </div>
         </div>
         <div class="kpi-value ${atrasadasQtd > 0 ? 'text-danger' : ''}">${formatBRL(atrasadasTotal)}</div>
         <div class="kpi-footer ${atrasadasQtd > 0 ? 'text-danger' : ''}">
@@ -329,56 +284,34 @@ export function renderDashboard() {
       </div>
     </div>
 
-    <!-- Painel Executivo de Rentabilidade e Gestão de Juros -->
-    <div class="card" style="margin-bottom: 24px; border-left: 3px solid var(--yellow);">
-      <div class="card-header" style="border-bottom: 1px solid var(--border-soft); padding: 14px 18px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; flex-wrap: wrap; gap: 8px;">
-          <div>
-            <h3 class="card-title" style="display: flex; align-items: center; gap: 8px; font-size: 0.96rem; color: var(--text-100);">
-              ${icon('trendingUp', 17)} Gestão de Juros e Rentabilidade do Capital
-            </h3>
-            <p class="card-subtitle" style="margin-top: 2px;">Demonstrativo de lucros em juros, rolagem e retorno sobre capital na rua</p>
-          </div>
-          <span class="badge badge-paid" style="font-size: 0.7rem; letter-spacing: 0.04em;">
-            Retorno Real: +${interestStats.rentabilidadeRealMensal.toFixed(2)}% a.m.
-          </span>
-        </div>
+    <!-- Faixa Limpa de Rentabilidade e Juros -->
+    <div class="metrics-strip-card">
+      <div class="metrics-strip-head">
+        <h3 class="card-title" style="font-size: 0.92rem; margin: 0;">Rentabilidade e Retorno em Juros</h3>
+        <span class="badge badge-paid" style="font-size: 0.68rem;">
+          Retorno: +${interestStats.rentabilidadeRealMensal.toFixed(2)}% a.m.
+        </span>
       </div>
-      <div class="card-body" style="padding: 16px 18px;">
-        <div class="kpi-grid dashboard-interest-kpis" style="margin-bottom: 0;">
-          
-          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: var(--r-sm); padding: 14px;">
-            <div style="font-size: 0.7rem; font-weight: 600; color: var(--text-400); text-transform: uppercase; letter-spacing: 0.04em;">Juros Realizados no Mês</div>
-            <div style="font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--green); margin-top: 4px;">
-              ${formatBRL(interestStats.jurosRecebidosMes)}
-            </div>
-            <div style="font-size: 0.72rem; color: var(--text-500); margin-top: 4px;">Lucro líquido de juros quitados</div>
-          </div>
-
-          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: var(--r-sm); padding: 14px;">
-            <div style="font-size: 0.7rem; font-weight: 600; color: var(--text-400); text-transform: uppercase; letter-spacing: 0.04em;">Rentabilidade Mensal</div>
-            <div style="font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--yellow); margin-top: 4px;">
-              ${interestStats.rentabilidadeRealMensal.toFixed(2)}% <span style="font-size: 0.82rem; font-weight: 500; color: var(--text-400);">a.m.</span>
-            </div>
-            <div style="font-size: 0.72rem; color: var(--text-500); margin-top: 4px;">Lucro s/ capital alocado</div>
-          </div>
-
-          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: var(--r-sm); padding: 14px;">
-            <div style="font-size: 0.7rem; font-weight: 600; color: var(--text-400); text-transform: uppercase; letter-spacing: 0.04em;">Projeção de Juros (30d)</div>
-            <div style="font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-100); margin-top: 4px;">
-              ${formatBRL(interestStats.jurosProjetados30Dias)}
-            </div>
-            <div style="font-size: 0.72rem; color: var(--text-500); margin-top: 4px;">Juros vincendos no próximo mês</div>
-          </div>
-
-          <div style="background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: var(--r-sm); padding: 14px;">
-            <div style="font-size: 0.7rem; font-weight: 600; color: var(--text-400); text-transform: uppercase; letter-spacing: 0.04em;">Principal Amortizado (Mês)</div>
-            <div style="font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--green-light); margin-top: 4px;">
-              ${formatBRL(interestStats.principalRecebidoMes)}
-            </div>
-            <div style="font-size: 0.72rem; color: var(--text-500); margin-top: 4px;">Capital recuperado de volta</div>
-          </div>
-
+      <div class="metrics-strip-4">
+        <div class="metrics-strip-cell">
+          <div class="metrics-strip-label">Juros no Mês</div>
+          <div class="metrics-strip-val text-green">${formatBRL(interestStats.jurosRecebidosMes)}</div>
+          <div class="metrics-strip-sub">Juros realizados</div>
+        </div>
+        <div class="metrics-strip-cell">
+          <div class="metrics-strip-label">Rentabilidade</div>
+          <div class="metrics-strip-val text-yellow">${interestStats.rentabilidadeRealMensal.toFixed(2)}% <span style="font-size: 0.78rem; font-weight: 500; color: var(--text-400);">a.m.</span></div>
+          <div class="metrics-strip-sub">Sobre capital ativo</div>
+        </div>
+        <div class="metrics-strip-cell">
+          <div class="metrics-strip-label">Projeção (30d)</div>
+          <div class="metrics-strip-val">${formatBRL(interestStats.jurosProjetados30Dias)}</div>
+          <div class="metrics-strip-sub">Juros a vencer</div>
+        </div>
+        <div class="metrics-strip-cell">
+          <div class="metrics-strip-label">Amortizado (Mês)</div>
+          <div class="metrics-strip-val text-green">${formatBRL(interestStats.principalRecebidoMes)}</div>
+          <div class="metrics-strip-sub">Principal recuperado</div>
         </div>
       </div>
     </div>

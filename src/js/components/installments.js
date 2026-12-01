@@ -221,7 +221,7 @@ export function renderInstallments(options = {}) {
         : '';
 
       const rolloverChip = (item.rolloverCount > 0)
-        ? `<div class="rollover-inline-badge" style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 700; color: var(--yellow); background: rgba(245, 197, 24, 0.12); border: 1px solid rgba(245, 197, 24, 0.35); padding: 2px 7px; border-radius: 999px; margin-top: 3px;">${icon('refresh', 11)} Rolado ${item.rolloverCount}x (${formatBRL(item.rolloverInterestPaid || 0)} juros pagos)</div>`
+        ? `<div class="rollover-inline-badge" style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem; font-weight: 600; color: var(--yellow); background: var(--bg-3); border: 1px solid var(--yellow-border); padding: 2px 6px; border-radius: var(--r-xs); margin-top: 3px;">${icon('refresh', 10)} Rolado ${item.rolloverCount}x (${formatBRL(item.rolloverInterestPaid || 0)})</div>`
         : '';
 
       return `
@@ -325,8 +325,8 @@ export function renderInstallments(options = {}) {
               <div class="mcard-top">
                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                   ${badgeHtml}
-                  <span style="font-size: 0.72rem; font-weight: 700; color: var(--text-300); background: rgba(255,255,255,0.06); padding: 2px 7px; border-radius: 6px;">
-                    ${Number(item.loan?.installmentsCount) === 1 ? 'Única' : `Parc. #${item.number}`}
+                  <span style="font-size: 0.72rem; font-weight: 500; color: var(--text-400);">
+                    ${Number(item.loan?.installmentsCount) === 1 ? 'Única' : `Parc. ${item.number}`}
                   </span>
                 </div>
                 <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; color: ${item.isOverdue ? 'var(--red)' : item.isToday ? 'var(--yellow)' : 'var(--text-300)'};">
