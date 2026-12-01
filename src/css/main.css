@@ -9,19 +9,20 @@
    1. CUSTOM PROPERTIES
    ============================================================ */
 :root {
-  /* Brand Accent - Ouro Institucional Vando Motos */
-  --yellow:        #d4a72c;
-  --yellow-light:  #e3b942;
-  --yellow-hover:  #c09420;
-  --yellow-dark:   #9e7816;
-  --yellow-glow:   rgba(212, 167, 44, 0.14);
-  --yellow-subtle: rgba(212, 167, 44, 0.08);
-  --yellow-border: rgba(212, 167, 44, 0.28);
+  color-scheme: dark;
+  /* Brand Accent - Ouro Institucional Satinado */
+  --yellow:        #e0b422;
+  --yellow-light:  #ebc43d;
+  --yellow-hover:  #cfa318;
+  --yellow-dark:   #a37e10;
+  --yellow-glow:   rgba(224, 180, 34, 0.16);
+  --yellow-subtle: rgba(224, 180, 34, 0.09);
+  --yellow-border: rgba(224, 180, 34, 0.30);
 
   /* Matte Graphite Surface Hierarchy */
-  --bg-0: #0b0c10;
+  --bg-0: #0a0b0f;
   --bg-1: #111318;
-  --bg-2: #161920;
+  --bg-2: #161921;
   --bg-3: #1d212b;
   --bg-4: #252a36;
   --bg-5: #303645;
@@ -37,15 +38,15 @@
   /* Structural Hairline Borders */
   --border-soft: rgba(255, 255, 255, 0.08);
   --border-mid:  rgba(255, 255, 255, 0.14);
-  --border-hot:  rgba(212, 167, 44, 0.45);
+  --border-hot:  rgba(224, 180, 34, 0.45);
 
-  /* Status Tokens (Muted Institutional) */
-  --green:       #18a974;
+  /* Status Tokens */
+  --green:       #16a36e;
   --green-light: #34c38f;
   --emerald-400: #34c38f;
-  --green-glow:  rgba(24, 169, 116, 0.14);
+  --green-glow:  rgba(22, 163, 110, 0.14);
   --red:         #dc4c54;
-  --red-light:   #ef6b73;
+  --red-light:   #f17178;
   --red-glow:    rgba(220, 76, 84, 0.14);
   --amber:       #d99026;
   --amber-light: #e6a944;
@@ -58,16 +59,32 @@
   --r-xl:   12px;
   --r-full: 9999px;
 
-  /* Grounded Elevation Shadows */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 14px 34px rgba(0, 0, 0, 0.65);
+  /* Grounded Elevation & Specular Shadows */
+  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 2px 6px rgba(0, 0, 0, 0.30);
+  --shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 18px rgba(0, 0, 0, 0.42);
+  --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 36px rgba(0, 0, 0, 0.65);
 
   /* Dimensions & Fonts */
-  --sidebar-w: 252px;
-  --header-h:  58px;
+  --sidebar-w: 248px;
+  --header-h:  56px;
   --font: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Custom Dark Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
 }
 
 /* ============================================================
@@ -559,9 +576,9 @@ body.modal-open #app {
 
 .empty-state-box {
   text-align: center;
-  padding: 32px 16px;
+  padding: 22px 16px;
   color: var(--text-400);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 
 /* ============================================================
@@ -759,6 +776,7 @@ body.modal-open #app {
   flex-direction: column;
   position: relative;
   overflow: hidden;
+  box-shadow: var(--shadow-sm);
   transition: border-color 0.14s ease;
 }
 
@@ -895,18 +913,22 @@ body.modal-open #app {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 10px 16px;
+  gap: 7px;
+  padding: 9px 15px;
   border-radius: var(--r-md);
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 600;
   border: 1px solid transparent;
-  transition: all 0.16s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
   text-decoration: none;
-  min-height: 42px;
+  min-height: 39px;
   white-space: nowrap;
   box-sizing: border-box;
   letter-spacing: -0.01em;
+}
+
+.btn:active {
+  transform: scale(0.985);
 }
 
 .btn .icon-svg,
@@ -919,55 +941,62 @@ body.modal-open #app {
   background: var(--yellow);
   color: #0b0c10;
   font-weight: 600;
-  border-color: var(--yellow);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .btn-primary:hover {
   background: var(--yellow-light);
-  border-color: var(--yellow-light);
+  border-color: rgba(255, 255, 255, 0.25);
   color: #0b0c10;
 }
 
 .btn-secondary {
-  background: var(--bg-3);
-  color: var(--text-200);
-  border-color: var(--border-soft);
+  background: #1c202a;
+  color: var(--text-100);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .btn-secondary:hover {
-  background: var(--bg-4);
+  background: #242936;
   color: #fff;
-  border-color: var(--border-mid);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .btn-danger {
-  background: rgba(239, 68, 68, 0.15);
+  background: rgba(220, 76, 84, 0.11);
   color: var(--red-light);
-  border-color: rgba(239, 68, 68, 0.35);
+  border-color: rgba(220, 76, 84, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .btn-danger:hover {
-  background: var(--red);
+  background: #c93b44;
+  border-color: #c93b44;
   color: #fff;
 }
 
 .btn-whatsapp {
-  background: rgba(37, 211, 102, 0.15);
-  color: #25d366;
-  border-color: rgba(37, 211, 102, 0.35);
-  font-weight: 700;
+  background: rgba(34, 197, 94, 0.11);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.28);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .btn-whatsapp:hover {
-  background: #25d366;
-  color: #000;
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #fff;
 }
 
 .btn-warning {
-  background: var(--yellow-subtle);
-  color: var(--yellow-light);
-  border-color: var(--yellow-border);
+  background: rgba(224, 180, 34, 0.11);
+  color: #f0c94d;
+  border-color: rgba(224, 180, 34, 0.30);
   font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .btn-warning:hover {
@@ -977,10 +1006,33 @@ body.modal-open #app {
 }
 
 .btn-sm {
-  padding: 6px 12px;
-  font-size: 0.8rem;
-  min-height: 36px;
-  border-radius: var(--r-sm);
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  min-height: 33px;
+  border-radius: 7px;
+}
+
+.btn-more-options {
+  width: 34px;
+  min-width: 34px;
+  height: 33px;
+  min-height: 33px;
+  padding: 0;
+  border-radius: 7px;
+  background: #1c202a;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: var(--text-300);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.btn-more-options:hover {
+  background: #242936;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #fff;
 }
 
 /* ============================================================
@@ -1162,7 +1214,7 @@ body.modal-open #app {
 
 @media (min-width: 641px) {
   .sim-row-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 1.05fr 1.15fr 0.8fr;
   }
 }
 
@@ -1190,40 +1242,45 @@ body.modal-open #app {
   }
 }
 
-/* Tabs Bar */
+/* Tabs Bar (Segmented Track) */
 .tabs-bar {
-  display: flex;
-  gap: 8px;
+  display: inline-flex;
+  gap: 4px;
   margin-bottom: 16px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 2px;
+  padding: 4px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  max-width: 100%;
 }
 .tabs-bar::-webkit-scrollbar { display: none; }
 
 .tab-btn {
-  padding: 7px 14px;
-  border-radius: var(--r-sm);
-  background: var(--bg-2);
-  border: 1px solid var(--border-soft);
+  padding: 6px 13px;
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid transparent;
   color: var(--text-400);
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  transition: background-color 0.14s ease, color 0.14s ease;
   cursor: pointer;
 }
 
 .tab-btn:hover {
-  background: var(--bg-3);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--text-200);
-  border-color: var(--border-mid);
+  border-color: transparent;
 }
 
 .tab-btn.active {
   background: var(--yellow);
   color: #0b0c10;
-  border-color: var(--yellow);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 /* Search Bar Wrap */
@@ -1294,7 +1351,7 @@ body.modal-open #app {
 }
 
 .table th {
-  padding: 10px 14px;
+  padding: 10px 10px;
   text-align: left;
   font-size: 0.7rem;
   font-weight: 600;
@@ -1308,10 +1365,28 @@ body.modal-open #app {
 }
 
 .table td {
-  padding: 11px 14px;
+  padding: 11px 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   vertical-align: middle;
   color: var(--text-200);
+}
+
+.table .installment-actions-wrap,
+.table .client-actions-wrap {
+  gap: 5px;
+}
+
+.table .btn-sm {
+  padding: 4px 9px;
+  font-size: 0.75rem;
+  min-height: 30px;
+}
+
+.table .btn-more-options {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
 }
 
 .table tbody tr {
@@ -1323,7 +1398,14 @@ body.modal-open #app {
 }
 
 .installment-actions-wrap,
-.client-actions-wrap,
+.client-actions-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
 .loan-card-actions {
   display: flex;
   align-items: center;
@@ -1415,12 +1497,12 @@ body.modal-open #app {
 }
 
 .amount-chip {
-  background: var(--bg-3);
-  border: 1px solid var(--border-soft);
+  background: #1b1f29;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   color: var(--text-300);
-  padding: 6px 11px;
+  padding: 5px 10px;
   border-radius: var(--r-sm);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -5697,13 +5779,13 @@ html, body {
 
 /* 3. Cartão Principal de Carteira Mobile */
 .dash-hero-fintech {
-  background: var(--bg-2);
-  border: 1px solid var(--border-soft);
+  background: linear-gradient(180deg, #1b1f29 0%, #14171f 100%);
+  border: 1px solid var(--border-mid);
   border-top: 2px solid var(--yellow);
   border-radius: var(--r-lg);
   padding: 16px;
   margin-bottom: 14px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
   position: relative;
 }
 
@@ -5994,16 +6076,17 @@ html, body {
   }
 
   .mcard-actions-row .btn-more-options {
-    flex: 0 0 42px !important;
-    min-height: 40px !important;
+    flex: 0 0 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
     padding: 0 !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    border-radius: 10px !important;
-    background: rgba(255, 255, 255, 0.06) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    color: #fff !important;
+    border-radius: var(--r-sm) !important;
+    background: #1c202a !important;
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+    color: var(--text-200) !important;
   }
 
   /* Form chips no mobile */
@@ -6036,14 +6119,15 @@ html, body {
     white-space: nowrap !important;
   }
 
-  /* Abas com scroll horizontal */
+  /* Abas com scroll horizontal em trilho segmentado */
   .tabs-bar {
     display: flex !important;
+    width: 100% !important;
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch !important;
-    gap: 6px !important;
-    padding-bottom: 4px !important;
+    gap: 4px !important;
+    padding: 4px !important;
     scrollbar-width: none !important;
   }
   .tabs-bar::-webkit-scrollbar {
@@ -6052,8 +6136,8 @@ html, body {
   .tab-btn {
     flex-shrink: 0 !important;
     white-space: nowrap !important;
-    border-radius: var(--r-sm) !important;
-    padding: 7px 12px !important;
+    border-radius: 6px !important;
+    padding: 6px 12px !important;
   }
 
   /* Fluxo de Assinatura Eletrônica GOV.BR no Mobile */

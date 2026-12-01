@@ -161,23 +161,18 @@ export function renderClients(options = {}) {
           </td>
           <td class="desktop-table-cell td-actions" data-label="Ações">
             <div class="client-actions-wrap">
-              <button class="btn btn-secondary btn-sm btn-statement-client" data-id="${c.id}" title="Ver Extrato da Conta Corrente e Histórico de Juros" style="color: var(--yellow); border-color: rgba(245, 197, 24, 0.35);">
-                ${icon('fileText', 14)} Extrato
+              <button class="btn btn-secondary btn-sm btn-statement-client" data-id="${c.id}" title="Ver Extrato da Conta Corrente e Histórico de Juros">
+                ${icon('fileText', 13)} Extrato
               </button>
               <button class="btn btn-secondary btn-sm btn-edit-client" data-id="${c.id}" title="Editar Dados">
-                Editar
+                ${icon('edit', 13)} Editar
               </button>
               <button class="btn btn-secondary btn-sm btn-pdf-client" data-id="${c.id}" title="Gerar Dossiê do Cliente (PDF)">
                 PDF
               </button>
-              <button class="btn btn-secondary btn-sm btn-reneg-client" data-id="${c.id}" title="Renegociar Dívidas">
-                Renegociar
+              <button type="button" class="btn-more-options btn-client-more" data-id="${c.id}" data-name="${escapeHtml(c.name)}" title="Mais opções (Renegociar, Excluir)">
+                •••
               </button>
-              ${adminAllowed ? `
-                <button class="btn btn-danger btn-sm btn-del-client" data-id="${c.id}" title="Excluir Cliente">
-                  Excluir
-                </button>
-              ` : ''}
             </div>
           </td>
 
@@ -236,7 +231,28 @@ export function renderClients(options = {}) {
       `;
     }).join('');
 
-    // Listener para o Menu de Mais Opções no Celular
+    async function deleteClientById(clientId) {
+      const client = state.getClientById(clientId);
+      if (!client) return;
+
+      const clientLoans = state.getLoans().filter(l => l.clientId === client.id);
+      let confirmMsg = `Tem certeza que deseja excluir o cliente ${client.name}?`;
+      if (clientLoans.length > 0) {
+        confirmMsg = `O cliente ${client.name} possui ${clientLoans.length} empréstimo(s) registrado(s).\n\nDeseja excluir o cliente e TODOS os seus contratos e parcelas vinculados?`;
+      }
+
+      if (confirm(confirmMsg)) {
+        try {
+          await state.deleteClient(clientId, true);
+          showToast('Cliente e contratos excluídos com sucesso.', 'success');
+          window.refreshCurrentTab();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      }
+    }
+
+    // Listener para o Menu de Mais Opções (Desktop e Celular)
     tbody.querySelectorAll('.btn-client-more').forEach(btn => {
       btn.addEventListener('click', () => {
         const clientId = btn.dataset.id;
@@ -264,10 +280,7 @@ export function renderClients(options = {}) {
                 label: 'Excluir Cliente',
                 description: 'Remover cadastro e dados vinculados',
                 danger: true,
-                onClick: () => {
-                  const delBtn = tbody.querySelector(`.btn-del-client[data-id="${clientId}"]`);
-                  if (delBtn) delBtn.click();
-                }
+                onClick: () => deleteClientById(clientId)
               }] : [])
             ]
           });
@@ -302,26 +315,7 @@ export function renderClients(options = {}) {
     });
 
     tbody.querySelectorAll('.btn-del-client').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const client = state.getClientById(btn.dataset.id);
-        if (!client) return;
-
-        const clientLoans = state.getLoans().filter(l => l.clientId === client.id);
-        let confirmMsg = `Tem certeza que deseja excluir o cliente ${client.name}?`;
-        if (clientLoans.length > 0) {
-          confirmMsg = `O cliente ${client.name} possui ${clientLoans.length} empréstimo(s) registrado(s).\n\nDeseja excluir o cliente e TODOS os seus contratos e parcelas vinculados?`;
-        }
-
-        if (confirm(confirmMsg)) {
-          try {
-            await state.deleteClient(btn.dataset.id, true);
-            showToast('Cliente e contratos excluídos com sucesso.', 'success');
-            window.refreshCurrentTab();
-          } catch (err) {
-            showToast(err.message, 'error');
-          }
-        }
-      });
+      btn.addEventListener('click', () => deleteClientById(btn.dataset.id));
     });
   }
 

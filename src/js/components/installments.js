@@ -257,16 +257,10 @@ export function renderInstallments(options = {}) {
             <div class="installment-actions-wrap">
               ${item.status !== 'paid' ? `
                 <button class="btn btn-warning btn-sm btn-pay-interest" data-id="${item.id}" title="Receber apenas os juros do mês e prorrogar o capital (Modelo Seu Vando)">
-                  ${icon('refresh', 12)} Receber Juros
+                  ${icon('refresh', 12)} Juros
                 </button>
-                <button class="btn btn-primary btn-sm btn-pay" data-id="${item.id}" title="Quitar valor total do empréstimo">
-                  ${icon('check', 12)} Quitar Total
-                </button>
-                <button class="btn btn-secondary btn-sm btn-edit-inst" data-id="${item.id}" title="Editar Parcela e Vencimento">
-                  ${icon('edit', 12)} Editar
-                </button>
-                <button class="btn btn-secondary btn-sm btn-inst-pix" data-id="${item.id}" title="Gerar PIX">
-                  PIX
+                <button class="btn btn-primary btn-sm btn-pay" data-id="${item.id}" title="Quitar valor total">
+                  ${icon('check', 12)} Quitar
                 </button>
                 <button class="btn btn-whatsapp btn-sm btn-wpp" 
                   data-client="${encodeURIComponent(item.client.name)}"
@@ -275,46 +269,25 @@ export function renderInstallments(options = {}) {
                   data-number="${item.number}"
                   data-raw-date="${item.dueNorm}"
                   data-days="${item.isOverdue ? item.lateCharges.daysOverdue : 0}"
-                  title="Cobrar via Régua WhatsApp">
-                  WhatsApp
+                  title="Cobrar via WhatsApp">
+                  ${icon('whatsapp', 12)} Cobrar
                 </button>
-                <button class="btn btn-secondary btn-sm btn-inst-promise" data-id="${item.id}" title="Agendar / Registrar Promessa de Pagamento">
-                  ${icon('bell', 12)} ${item.promisedDate ? 'Alterar Promessa' : 'Promessa'}
+                <button class="btn btn-secondary btn-sm btn-inst-pix" data-id="${item.id}" title="Gerar PIX">
+                  PIX
                 </button>
-                <button class="btn btn-secondary btn-sm btn-inst-promissory" data-loan-id="${item.loanId}" data-inst-num="${item.number}" title="Emitir Nota Promissória">
-                  Promissória
+                <button type="button" class="btn-more-options btn-inst-more" data-id="${item.id}" title="Mais opções (Promessa, Promissória, Editar, Recibo, Excluir)">
+                  •••
                 </button>
-                ${(item.paymentHistory && item.paymentHistory.length > 0) ? `
-                  <button class="btn btn-secondary btn-sm btn-receipt" data-id="${item.id}" title="Ver Último Recibo (Juros / Parcial)">
-                    Recibo
-                  </button>
-                  <button class="btn btn-whatsapp btn-sm btn-wpp-receipt" data-id="${item.id}" title="Enviar Último Recibo pelo WhatsApp">
-                    ${icon('whatsapp', 12)} Recibo Wpp
-                  </button>
-                ` : ''}
-                ${adminAllowed ? `
-                  <button class="btn btn-danger btn-sm btn-delete-contract" data-loan-id="${item.loanId}" data-client-name="${escapeHtml(item.client.name)}" title="Excluir contrato completo e todas as parcelas">
-                    ${icon('trash', 12)} Excluir Contrato
-                  </button>
-                ` : ''}
               ` : `
                 <button class="btn btn-secondary btn-sm btn-receipt" data-id="${item.id}" title="Ver Recibo">
-                  Recibo
+                  ${icon('fileText', 12)} Recibo
                 </button>
                 <button class="btn btn-whatsapp btn-sm btn-wpp-receipt" data-id="${item.id}" title="Enviar Recibo no WhatsApp">
                   ${icon('whatsapp', 12)} Enviar Recibo
                 </button>
-                <button class="btn btn-secondary btn-sm btn-edit-inst" data-id="${item.id}" title="Editar Informações da Parcela">
-                  ${icon('edit', 12)} Editar
+                <button type="button" class="btn-more-options btn-inst-more" data-id="${item.id}" title="Mais opções (Editar, Estornar, Excluir Contrato)">
+                  •••
                 </button>
-                ${adminAllowed ? `
-                  <button class="btn btn-secondary btn-sm btn-revert" data-id="${item.id}" title="Estornar baixa" style="color: var(--red);">
-                    Estornar
-                  </button>
-                  <button class="btn btn-danger btn-sm btn-delete-contract" data-loan-id="${item.loanId}" data-client-name="${escapeHtml(item.client.name)}" title="Excluir contrato completo e todas as parcelas">
-                    ${icon('trash', 12)} Excluir Contrato
-                  </button>
-                ` : ''}
               `}
             </div>
           </td>

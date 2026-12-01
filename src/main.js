@@ -123,49 +123,49 @@ export function navigateToTab(tabName, options = {}) {
     switch (tabName) {
       case 'dashboard':
         titleEl.textContent = 'Painel Geral';
-        subtitleEl.textContent = 'Vando motos locadora LTDA • Acompanhamento em tempo real';
+        subtitleEl.textContent = 'Resumo financeiro e cobranças do dia';
         contentView.appendChild(renderDashboard());
         break;
 
       case 'loans':
         titleEl.textContent = 'Simular & Empréstimos';
-        subtitleEl.textContent = 'Simulador de parcelas e emissão de contratos & promissórias';
+        subtitleEl.textContent = 'Simulador, novos contratos e promissórias';
         contentView.appendChild(renderLoans(options));
         break;
 
       case 'installments':
         titleEl.textContent = 'Parcelas & Cobrança';
-        subtitleEl.textContent = 'Recebimentos, baixas, PIX Copia e Cola e WhatsApp';
+        subtitleEl.textContent = 'Recebimentos, rolagem de juros e cobrança';
         contentView.appendChild(renderInstallments(options));
         break;
 
       case 'renegotiation':
         titleEl.textContent = 'Renegociação de Dívidas';
-        subtitleEl.textContent = 'Agrupar parcelas em atraso em um novo contrato formal';
+        subtitleEl.textContent = 'Agrupar débitos em atraso em um novo acordo';
         contentView.appendChild(renderRenegotiation(options.clientId));
         break;
 
       case 'clients':
         titleEl.textContent = 'Gestão de Clientes';
-        subtitleEl.textContent = 'Cadastro de clientes, limites e histórico financeiro';
+        subtitleEl.textContent = 'Cadastro, limites e extrato financeiro';
         contentView.appendChild(renderClients(options));
         break;
 
       case 'reports':
         titleEl.textContent = 'Relatórios Financeiros';
-        subtitleEl.textContent = 'Indicadores de receita, inadimplência e evolução do capital';
+        subtitleEl.textContent = 'Receitas, juros arrecadados e inadimplência';
         contentView.appendChild(renderReports());
         break;
 
       case 'settings':
-        titleEl.textContent = 'Configurações do Sistema';
-        subtitleEl.textContent = 'Vando motos locadora LTDA • CNPJ 28.623.431-0001-23 • Chave PIX e backups';
+        titleEl.textContent = 'Configurações';
+        subtitleEl.textContent = 'Taxas padrão, chave PIX, operadores e backup';
         contentView.appendChild(renderSettings());
         break;
 
       default:
         titleEl.textContent = 'Painel Geral';
-        subtitleEl.textContent = 'Acompanhamento financeiro';
+        subtitleEl.textContent = 'Resumo financeiro e cobranças do dia';
         contentView.appendChild(renderDashboard());
         break;
     }
@@ -474,7 +474,7 @@ state.onCloudSync(() => {
 });
 
 // Versão da Aplicação e Gestão de Cache PWA
-const CURRENT_APP_VERSION = '3.2.9';
+const CURRENT_APP_VERSION = '3.2.10';
 try {
   const lastVersion = localStorage.getItem('vando_app_version');
   if (lastVersion !== CURRENT_APP_VERSION) {

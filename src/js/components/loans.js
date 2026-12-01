@@ -117,14 +117,14 @@ export function renderLoans(options = {}) {
               <div class="form-group">
                 <label class="form-label">Periodicidade *</label>
                 <select class="form-control" id="sim-periodicidade">
-                  <option value="monthly" selected>Mensal (30 dias)</option>
-                  <option value="biweekly">Quinzenal (15 dias)</option>
-                  <option value="weekly">Semanal (7 dias)</option>
-                  <option value="daily">Diário (1 dia)</option>
+                  <option value="monthly" selected>Mensal (30d)</option>
+                  <option value="biweekly">Quinzenal (15d)</option>
+                  <option value="weekly">Semanal (7d)</option>
+                  <option value="daily">Diário (1d)</option>
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">Saída / Pagamento *</label>
+                <label class="form-label">Meio de Saída *</label>
                 <select class="form-control" id="sim-desembolso">
                   <option value="PIX" selected>PIX</option>
                   <option value="Dinheiro">Dinheiro (Espécie)</option>
