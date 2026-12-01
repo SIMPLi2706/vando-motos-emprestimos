@@ -170,21 +170,54 @@ a {
 }
 
 .brand-section {
-  padding: 16px;
+  padding: 0 14px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   position: relative;
   border-bottom: 1px solid var(--border-soft);
-  min-height: 76px;
+  height: var(--header-h);
+  min-height: var(--header-h);
+  box-sizing: border-box;
+}
+
+.brand-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .brand-logo-img {
-  width: 100%;
-  max-width: 150px;
-  height: auto;
-  max-height: 50px;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
   object-fit: contain;
+  background: #0b0c10;
+  border: 1px solid var(--border-soft);
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-100);
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.brand-sub {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--text-400);
+  line-height: 1.2;
 }
 
 .mobile-drawer-close {
@@ -385,12 +418,12 @@ body.modal-open #app {
 
 .top-header {
   height: var(--header-h);
-  background: var(--bg-1);
+  background: var(--bg-0);
   border-bottom: 1px solid var(--border-soft);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
+  padding: 0 28px;
   position: sticky;
   top: 0;
   z-index: 30;
@@ -408,29 +441,20 @@ body.modal-open #app {
 
 .mobile-menu-btn {
   display: none;
-  background: var(--bg-3);
+  background: transparent;
   border: 1px solid var(--border-soft);
   border-radius: var(--r-sm);
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   color: var(--text-200);
-  transition: all 0.18s;
+  transition: background-color 0.14s ease;
 }
 
 .header-logo-compact {
-  height: 28px;
-  width: auto;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-@media (min-width: 769px) {
-  .header-logo-compact {
-    display: none;
-  }
+  display: none;
 }
 
 .page-title-group {
@@ -438,8 +462,8 @@ body.modal-open #app {
 }
 
 .page-title-group h1 {
-  font-size: 1.05rem;
-  font-weight: 800;
+  font-size: 1.04rem;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-100);
   white-space: nowrap;
@@ -449,11 +473,12 @@ body.modal-open #app {
 }
 
 .page-title-group p {
-  font-size: 0.72rem;
+  font-size: 0.73rem;
   color: var(--text-400);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  margin-top: 1px;
 }
 
 .header-actions {
@@ -461,6 +486,41 @@ body.modal-open #app {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.header-search-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px 0 11px;
+  border-radius: 8px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-soft);
+  color: var(--text-400);
+  font-size: 0.8rem;
+  font-weight: 500;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.header-search-btn:hover {
+  background: var(--bg-3);
+  border-color: var(--border-mid);
+  color: var(--text-200);
+}
+
+.header-kbd {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-soft);
+  color: var(--text-400);
+}
+
+.header-add-label-mobile {
+  display: none;
 }
 
 .header-icon-btn {
@@ -893,8 +953,13 @@ body.modal-open #app {
 .due-item-actions .btn {
   flex: 1;
   justify-content: center;
-  min-height: 38px;
-  font-size: 0.8rem;
+  min-height: 36px;
+  font-size: 0.78rem;
+}
+
+.due-item-actions .btn-dash-edit-inst {
+  flex: 0 0 36px !important;
+  padding: 0 !important;
 }
 
 /* ============================================================
@@ -2419,16 +2484,48 @@ body.modal-open #app {
   }
 
   .top-header {
-    height: calc(56px + env(safe-area-inset-top, 0px)) !important;
-    padding-top: max(env(safe-area-inset-top, 0px), 8px) !important;
-    padding-left: max(env(safe-area-inset-left, 0px), 12px) !important;
-    padding-right: max(env(safe-area-inset-right, 0px), 12px) !important;
+    height: calc(54px + env(safe-area-inset-top, 0px)) !important;
+    padding-top: max(env(safe-area-inset-top, 0px), 6px) !important;
+    padding-left: max(env(safe-area-inset-left, 0px), 16px) !important;
+    padding-right: max(env(safe-area-inset-right, 0px), 14px) !important;
     padding-bottom: 0 !important;
     box-sizing: border-box !important;
+    background: var(--bg-0) !important;
+  }
+
+  .mobile-menu-btn {
+    display: none !important;
+  }
+
+  .header-search-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 8px;
+  }
+
+  .header-search-text,
+  .header-kbd,
+  .header-add-label {
+    display: none !important;
+  }
+
+  .header-add-label-mobile {
+    display: inline !important;
+  }
+
+  .header-quick-add-btn {
+    min-height: 34px !important;
+    height: 34px !important;
+    padding: 0 10px !important;
+    font-size: 0.78rem !important;
+    gap: 5px !important;
   }
 
   .page-title-group h1 {
-    font-size: 0.92rem;
+    font-size: 1.08rem !important;
+    font-weight: 700 !important;
   }
 
   .page-title-group p,
@@ -2444,11 +2541,57 @@ body.modal-open #app {
   }
 
   .page-content {
-    padding: 10px 8px calc(75px + env(safe-area-inset-bottom, 12px)) 8px !important;
+    padding: 14px 14px calc(84px + env(safe-area-inset-bottom, 12px)) 14px !important;
     width: 100%;
     max-width: 100%;
     min-width: 0 !important;
     box-sizing: border-box !important;
+  }
+
+  /* Remove caixas duplicadas no mobile para layout limpo e nativo */
+  .clients-view > .card,
+  .installments-view > .card,
+  .loans-view .sim-card-config,
+  .loans-view .sim-card-schedule,
+  .renegotiation-view .renegotiation-layout > .card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-bottom: 14px !important;
+  }
+
+  .clients-view > .card > .card-header > div:first-child,
+  .installments-view > .card > .card-header > div:first-child,
+  .loans-view .sim-card-config > .card-header,
+  .reports-header-bar > div:first-child {
+    display: none !important;
+  }
+
+  .clients-view > .card > .card-header {
+    margin-bottom: 12px !important;
+  }
+
+  .installments-view > .card > .card-header {
+    margin-bottom: 8px !important;
+    justify-content: flex-end !important;
+  }
+
+  .clients-view > .card > .card-header > div:last-child {
+    width: 100% !important;
+    display: flex !important;
+    gap: 8px !important;
+  }
+
+  .clients-view > .card > .card-header > div:last-child .btn {
+    flex: 1 !important;
+    justify-content: center !important;
+  }
+
+  .installments-view > .card > .card-header-actions {
+    width: auto !important;
+    display: flex !important;
+    gap: 6px !important;
   }
 
   .card {
@@ -2722,21 +2865,24 @@ body.modal-open #app {
     grid-template-columns: 1fr 1fr !important;
     width: 100% !important;
     gap: 8px !important;
-    margin-top: 10px !important;
+    margin-top: 0 !important;
+    margin-bottom: 12px !important;
+  }
+
+  .reports-actions .btn {
+    min-height: 36px !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    justify-content: center !important;
+    padding: 6px 8px !important;
   }
 
   .reports-actions #btn-generate-pdf-report {
-    grid-column: 1 / -1 !important;
-    order: -1 !important;
-    min-height: 46px !important;
-    font-size: 0.92rem !important;
-    font-weight: 800 !important;
+    order: -2 !important;
   }
 
-  .reports-actions #btn-export-csv,
-  .reports-actions #btn-print-reports {
-    min-height: 38px !important;
-    font-size: 0.78rem !important;
+  .reports-actions #btn-generate-interest-pdf {
+    order: -1 !important;
   }
 
   /* Filtros recolhidos por padrão no mobile para tela limpa */
@@ -5348,10 +5494,10 @@ html, body {
     right: 0;
     z-index: 200;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: var(--bg-1);
-    border-top: 1px solid var(--border-soft);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: #0e1015 !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   /* ---- CONTEÚDO PRINCIPAL: espaço para a nav inferior ---- */
@@ -5471,8 +5617,8 @@ html, body {
   }
 
   .page-content {
-    padding-left: 6px !important;
-    padding-right: 6px !important;
+    padding-left: 14px !important;
+    padding-right: 14px !important;
   }
 }
 
@@ -5578,11 +5724,11 @@ html, body {
   }
 
   .card {
-    padding: 12px 10px !important;
+    padding: 14px 14px;
   }
 
   .sim-hero-box {
-    padding: 12px !important;
+    padding: 14px !important;
   }
 
   .sim-hero-value {

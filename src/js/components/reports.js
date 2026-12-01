@@ -679,7 +679,7 @@ export function renderReports() {
       };
       const pLabel = periodLabelMap[activePeriod] || 'Personalizado';
       const cLabel = filterClientId === 'all' ? 'Todos os Clientes' : (clients.find(c => c.id === filterClientId)?.name || 'Cliente');
-      badgeEl.textContent = `Período: ${pLabel} • ${cLabel} (${filtered.length} reg.)`;
+      badgeEl.textContent = `${pLabel} • ${cLabel} (${filtered.length})`;
     }
 
     // Atualiza contadores das abas da tabela
@@ -741,13 +741,10 @@ export function renderReports() {
     const kpisBox = container.querySelector('#rep-kpis-container');
     if (kpisBox) {
       kpisBox.innerHTML = `
-        <div class="kpi-grid" style="margin-bottom: 20px;">
+        <div class="kpi-grid" style="margin-bottom: 16px;">
           <div class="kpi-card">
             <div class="kpi-header">
               <span class="kpi-label">Receita Realizada</span>
-              <div class="kpi-icon-wrap kpi-icon-emerald">
-                ${icon('checkCircle', 16)}
-              </div>
             </div>
             <div class="kpi-value text-green">${formatBRL(sumInflows)}</div>
             <div class="kpi-footer">
@@ -758,9 +755,6 @@ export function renderReports() {
           <div class="kpi-card">
             <div class="kpi-header">
               <span class="kpi-label">Capital Emprestado</span>
-              <div class="kpi-icon-wrap kpi-icon-amber">
-                ${icon('dollar', 16)}
-              </div>
             </div>
             <div class="kpi-value text-yellow">${formatBRL(sumOutflows)}</div>
             <div class="kpi-footer">
@@ -771,9 +765,6 @@ export function renderReports() {
           <div class="kpi-card">
             <div class="kpi-header">
               <span class="kpi-label">Lucro / Juros Realizados</span>
-              <div class="kpi-icon-wrap kpi-icon-indigo">
-                ${icon('trendingUp', 16)}
-              </div>
             </div>
             <div class="kpi-value text-yellow">${formatBRL(sumInterestProfit)}</div>
             <div class="kpi-footer">
@@ -784,9 +775,6 @@ export function renderReports() {
           <div class="kpi-card">
             <div class="kpi-header">
               <span class="kpi-label">Inadimplência / Atrasos</span>
-              <div class="kpi-icon-wrap kpi-icon-rose">
-                ${icon('alert', 16)}
-              </div>
             </div>
             <div class="kpi-value" style="color: ${countOverdueInst > 0 ? 'var(--red)' : 'var(--green)'};">
               ${formatBRL(sumOverdue)}
