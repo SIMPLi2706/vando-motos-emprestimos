@@ -20,18 +20,30 @@ export function parseBRL(valueStr) {
   return parseFloat(cleaned) || 0;
 }
 
+export function toLocalDateObj(dateInput) {
+  if (!dateInput) return new Date();
+  if (dateInput instanceof Date) return new Date(dateInput.getTime());
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateInput.trim())) {
+    const [y, m, d] = dateInput.trim().split('T')[0].split('-').map(Number);
+    if (y && m && d) return new Date(y, m - 1, d, 12, 0, 0);
+  }
+  return new Date(dateInput);
+}
+
 export function formatDate(dateInput) {
   if (!dateInput) return '-';
-  const d = new Date(dateInput);
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+    const parts = dateInput.trim().split('-');
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  const d = toLocalDateObj(dateInput);
   if (isNaN(d.getTime())) {
-    // Tenta formato YYYY-MM-DD
     const parts = String(dateInput).split('T')[0].split('-');
     if (parts.length === 3) {
       return `${parts[2]}/${parts[1]}/${parts[0]}`;
     }
     return dateInput;
   }
-  // Corrige fuso horário local simples
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
@@ -39,18 +51,11 @@ export function formatDate(dateInput) {
 }
 
 export function formatDateForInput(date = new Date()) {
-  const d = new Date(date);
+  const d = toLocalDateObj(date);
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
-}
-
-function toLocalDateObj(dateInput) {
-  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
-    return new Date(dateInput.trim() + 'T12:00:00');
-  }
-  return new Date(dateInput);
 }
 
 export function addDays(dateInput, days) {
@@ -61,17 +66,21 @@ export function addDays(dateInput, days) {
 
 export function addMonths(dateInput, months) {
   const d = toLocalDateObj(dateInput);
+  const origDay = d.getDate();
+  d.setDate(1);
   d.setMonth(d.getMonth() + Number(months));
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(origDay, lastDay));
   return d;
 }
 
 export function getDaysDiff(fromDate, toDate) {
-  const d1 = new Date(fromDate);
+  const d1 = toLocalDateObj(fromDate);
   d1.setHours(0, 0, 0, 0);
-  const d2 = new Date(toDate);
+  const d2 = toLocalDateObj(toDate);
   d2.setHours(0, 0, 0, 0);
   const diffTime = d2.getTime() - d1.getTime();
-  return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  return Math.round(diffTime / (1000 * 60 * 60 * 24));
 }
 
 export function generateId(prefix = 'id') {
@@ -148,7 +157,7 @@ const MESES = [
 
 export function formatDateExtenso(dateInput) {
   if (!dateInput) return { dia: '', mes: '', ano: '', texto: '' };
-  const d = new Date(dateInput);
+  const d = toLocalDateObj(dateInput);
   let dia = d.getDate();
   let mesIdx = d.getMonth();
   let ano = d.getFullYear();

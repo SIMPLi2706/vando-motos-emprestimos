@@ -1,8 +1,8 @@
 // src/js/state.js
 // Gerenciamento de Estado, Persistência Local (LocalStorage) e Nuvem (Supabase / PostgreSQL)
 
-import { generateId, formatDateForInput, addDays, addMonths, formatDate, formatBRL, DEFAULT_WHATSAPP_STAGE_TEMPLATES } from './utils.js';
-import { calculateAmortizationSchedule, calculateLateCharges } from './finance.js';
+import { generateId, formatDateForInput, addDays, addMonths, formatDate, formatBRL, toLocalDateObj, DEFAULT_WHATSAPP_STAGE_TEMPLATES } from './utils.js';
+import { calculateAmortizationSchedule, calculateLateCharges, extractPaymentBreakdown } from './finance.js';
 import { isSupabaseConfigured, pullAllFromSupabase, pushAllToSupabase, setupRealtimeSync, deleteClientFromSupabase, deleteLoanFromSupabase, wipeAllFromSupabase } from './supabaseClient.js';
 
 const STORAGE_KEY = 'vandomotos_data_v1';
@@ -642,7 +642,13 @@ class StateManager {
         }
       } else if (i.status !== 'renegotiated' && i.dueDate && i.dueDate < todayStr) {
         overdueCount++;
-        const charges = calculateLateCharges(i, new Date(), 2, 0.1);
+        const parentLoan = this.getLoanById(i.loanId) || {};
+        const charges = calculateLateCharges(
+          i,
+          new Date(),
+          parentLoan.penaltyRate ?? 2,
+          parentLoan.dailyInterestRate ?? 0.1
+        );
         if (charges.daysOverdue > maxDaysOverdue) maxDaysOverdue = charges.daysOverdue;
       }
     });
@@ -765,8 +771,8 @@ class StateManager {
       periodicity: loanData.periodicity,
       installmentsCount: Number(loanData.installmentsCount),
       startDate: loanData.startDate,
-      penaltyRate: Number(loanData.penaltyRate || this.data.settings.defaultPenaltyRate),
-      dailyInterestRate: Number(loanData.dailyInterestRate || this.data.settings.defaultDailyRate),
+      penaltyRate: Number(loanData.penaltyRate ?? this.data.settings.defaultPenaltyRate ?? 2.0),
+      dailyInterestRate: Number(loanData.dailyInterestRate ?? this.data.settings.defaultDailyRate ?? 0.1),
       totalPayable: scheduleResult.totalPayable,
       totalInterest: scheduleResult.totalInterest,
       status: 'active',
@@ -820,18 +826,60 @@ class StateManager {
     return loan;
   }
 
-  updateLoanDetails(loanId, { notes, penaltyRate, dailyInterestRate, disbursementMethod, guarantee, guarantor, installmentDates = {} }) {
+  updateLoanDetails(loanId, { principal, interestRate, interestType, notes, penaltyRate, dailyInterestRate, disbursementMethod, guarantee, guarantor, installmentDates = {} }) {
     const loan = this.getLoanById(loanId);
     if (!loan) throw new Error('Contrato não encontrado.');
     const nowIso = new Date().toISOString();
 
+    const financialChanged =
+      (principal !== undefined && Number(principal) !== Number(loan.principal)) ||
+      (interestRate !== undefined && Number(interestRate) !== Number(loan.interestRate)) ||
+      (interestType !== undefined && interestType !== loan.interestType);
+
+    if (principal !== undefined) loan.principal = Math.max(0, Number(principal));
+    if (interestRate !== undefined) loan.interestRate = Math.max(0, Number(interestRate));
+    if (interestType !== undefined) loan.interestType = interestType;
     if (notes !== undefined) loan.notes = notes;
-    if (penaltyRate !== undefined) loan.penaltyRate = Number(penaltyRate);
-    if (dailyInterestRate !== undefined) loan.dailyInterestRate = Number(dailyInterestRate);
+    if (penaltyRate !== undefined) loan.penaltyRate = Math.max(0, Number(penaltyRate));
+    if (dailyInterestRate !== undefined) loan.dailyInterestRate = Math.max(0, Number(dailyInterestRate));
     if (disbursementMethod !== undefined) loan.disbursementMethod = disbursementMethod;
     if (guarantee !== undefined) loan.guarantee = guarantee;
     if (guarantor !== undefined) loan.guarantor = guarantor;
     loan.updatedAt = nowIso;
+
+    if (financialChanged) {
+      const loanInsts = this.data.installments
+        .filter(i => i.loanId === loanId && i.status !== 'renegotiated')
+        .sort((a, b) => a.number - b.number);
+      const openInsts = loanInsts.filter(i => i.status !== 'paid');
+      const paidPrincipal = loanInsts
+        .filter(i => i.status === 'paid')
+        .reduce((s, i) => s + Number(i.amortizationAmount || 0), 0);
+      const remainingPrincipal = Math.max(0, Number(loan.principal) - paidPrincipal);
+
+      if (openInsts.length > 0) {
+        const recalc = calculateAmortizationSchedule({
+          principal: remainingPrincipal,
+          interestRate: loan.interestRate,
+          interestType: loan.interestType || 'interest_only',
+          periodicity: loan.periodicity || 'monthly',
+          installmentsCount: openInsts.length,
+          startDate: loan.startDate
+        });
+        openInsts.forEach((inst, idx) => {
+          const item = recalc.schedule[idx];
+          if (item) {
+            inst.amortizationAmount = item.amortizationAmount;
+            inst.interestAmount = item.interestAmount;
+            inst.installmentAmount = item.installmentAmount;
+            inst.updatedAt = nowIso;
+          }
+        });
+      }
+
+      loan.totalInterest = Math.round(loanInsts.reduce((s, i) => s + Number(i.interestAmount || 0), 0) * 100) / 100;
+      loan.totalPayable = Math.round(loanInsts.reduce((s, i) => s + Number(i.installmentAmount || 0), 0) * 100) / 100;
+    }
 
     let updatedDatesCount = 0;
     Object.entries(installmentDates).forEach(([instId, newDue]) => {
@@ -847,7 +895,7 @@ class StateManager {
     const client = this.getClientById(loan.clientId);
     this.logAudit(
       'UPDATE_LOAN',
-      `Contrato editado (${client ? client.name : loanId})${updatedDatesCount ? ` • ${updatedDatesCount} vencimento(s) ajustado(s)` : ''}`,
+      `Contrato editado (${client ? client.name : loanId})${financialChanged ? ` • ${formatBRL(loan.principal)} (${loan.interestRate}%)` : ''}${updatedDatesCount ? ` • ${updatedDatesCount} vencimento(s) ajustado(s)` : ''}`,
       'loan',
       loanId
     );
@@ -973,10 +1021,55 @@ class StateManager {
 
     Object.assign(inst, normalizedUpdates, { updatedAt: nowIso });
 
-    // Atualiza status do contrato pai caso todas as parcelas tenham sido quitadas ou reabertas
+    // Garante coerência entre Principal (amortização), Juros e Valor Total da Parcela
     const loan = this.getLoanById(inst.loanId);
+    if (
+      normalizedUpdates.amortizationAmount !== undefined ||
+      normalizedUpdates.interestAmount !== undefined ||
+      normalizedUpdates.installmentAmount !== undefined
+    ) {
+      if (
+        normalizedUpdates.amortizationAmount !== undefined &&
+        normalizedUpdates.interestAmount !== undefined &&
+        normalizedUpdates.installmentAmount === undefined
+      ) {
+        inst.installmentAmount = Math.round((Number(inst.amortizationAmount) + Number(inst.interestAmount)) * 100) / 100;
+      } else if (
+        normalizedUpdates.installmentAmount !== undefined &&
+        normalizedUpdates.amortizationAmount === undefined &&
+        normalizedUpdates.interestAmount === undefined
+      ) {
+        const ratePct = Number(loan?.interestRate || 0);
+        const totalAmt = Number(inst.installmentAmount || 0);
+        if (ratePct > 0 && Number(loan?.installmentsCount || 1) === 1) {
+          const calcPrincipal = Math.round((totalAmt / (1 + ratePct / 100)) * 100) / 100;
+          inst.amortizationAmount = calcPrincipal;
+          inst.interestAmount = Math.round((totalAmt - calcPrincipal) * 100) / 100;
+        } else {
+          const curInterest = Math.min(totalAmt, Number(inst.interestAmount || 0));
+          inst.interestAmount = curInterest;
+          inst.amortizationAmount = Math.round((totalAmt - curInterest) * 100) / 100;
+        }
+      }
+    }
+
+    // Atualiza status e totais do contrato pai a partir das parcelas
     if (loan) {
-      const loanInstallments = this.data.installments.filter(i => i.loanId === inst.loanId);
+      const loanInstallments = this.data.installments.filter(i => i.loanId === inst.loanId && i.status !== 'renegotiated');
+      if (
+        normalizedUpdates.amortizationAmount !== undefined ||
+        normalizedUpdates.interestAmount !== undefined ||
+        normalizedUpdates.installmentAmount !== undefined
+      ) {
+        const sumPrincipal = Math.round(loanInstallments.reduce((s, i) => s + Number(i.amortizationAmount || 0), 0) * 100) / 100;
+        const sumInterest = Math.round(loanInstallments.reduce((s, i) => s + Number(i.interestAmount || 0), 0) * 100) / 100;
+        const sumTotal = Math.round(loanInstallments.reduce((s, i) => s + Number(i.installmentAmount || 0), 0) * 100) / 100;
+        loan.principal = sumPrincipal;
+        loan.totalInterest = sumInterest;
+        loan.totalPayable = sumTotal;
+        loan.updatedAt = nowIso;
+      }
+
       const allPaid = loanInstallments.length > 0 && loanInstallments.every(i => i.status === 'paid');
       if (allPaid && loan.status !== 'paid') {
         loan.status = 'paid';
@@ -1204,7 +1297,8 @@ class StateManager {
     paymentDate = formatDateForInput(),
     newDueDate,
     notes = '',
-    principalAmortization = 0
+    principalAmortization = 0,
+    lateChargesPaid = 0
   }) {
     const inst = this.getInstallmentById(installmentId);
     if (!inst) throw new Error('Parcela não encontrada.');
@@ -1223,13 +1317,16 @@ class StateManager {
     const op = this.getActiveOperatorInfo();
 
     const pAmort = Math.max(0, Number(principalAmortization || 0));
+    const lCharges = Math.max(0, Number(lateChargesPaid || 0));
     const totalCollected = amount + pAmort;
+    const baseInterestPaid = Math.max(0, Math.round((amount - lCharges) * 100) / 100);
 
     const rolloverReceipt = {
       id: generateId('rec_roll'),
       date: paymentDate,
       amount: totalCollected,
-      interestPaid: amount,
+      interestPaid: baseInterestPaid,
+      lateChargesPaid: lCharges,
       principalAmortized: pAmort,
       method: paymentMethod,
       operatorName: op.name,
@@ -1252,17 +1349,20 @@ class StateManager {
 
     // Se houve amortização parcial do principal, reduz o saldo devedor e recalcula juros do próximo ciclo
     if (pAmort > 0) {
-      const currentPrincipal = Number(inst.amortizationAmount || (Number(inst.installmentAmount) - Number(inst.interestAmount || 0)));
-      const newPrincipal = Math.max(0, currentPrincipal - pAmort);
-      const ratePct = Number(loan.interestRate || 20);
+      const currentPrincipal = inst.amortizationAmount !== undefined && inst.amortizationAmount !== null
+        ? Number(inst.amortizationAmount)
+        : Math.max(0, Number(inst.installmentAmount) - Number(inst.interestAmount || 0));
+      const newPrincipal = Math.max(0, Math.round((currentPrincipal - pAmort) * 100) / 100);
+      const ratePct = Number(loan.interestRate ?? 20);
       const newInterest = Math.round((newPrincipal * (ratePct / 100)) * 100) / 100;
       inst.amortizationAmount = newPrincipal;
       inst.interestAmount = newInterest;
-      inst.installmentAmount = newPrincipal + newInterest;
+      inst.installmentAmount = Math.round((newPrincipal + newInterest) * 100) / 100;
 
-      loan.principal = newPrincipal;
-      loan.totalPayable = newPrincipal + newInterest;
-      loan.totalInterest = newInterest;
+      const loanInsts = this.data.installments.filter(i => i.loanId === loan.id && i.status !== 'renegotiated');
+      loan.principal = Math.round(loanInsts.reduce((s, i) => s + Number(i.amortizationAmount || 0), 0) * 100) / 100;
+      loan.totalInterest = Math.round(loanInsts.reduce((s, i) => s + Number(i.interestAmount || 0), 0) * 100) / 100;
+      loan.totalPayable = Math.round(loanInsts.reduce((s, i) => s + Number(i.installmentAmount || 0), 0) * 100) / 100;
       loan.updatedAt = nowIso;
     }
 
@@ -1303,8 +1403,13 @@ class StateManager {
     const allInstallments = this.data.installments || [];
 
     allInstallments.forEach(inst => {
-      const isPaid = inst.status === 'paid';
-      const pendingPrincipal = Number(inst.amortizationAmount || (Number(inst.installmentAmount) - Number(inst.interestAmount || 0)));
+      const isPaid = inst.status === 'paid' || inst.status === 'renegotiated';
+      const instAmt = Number(inst.installmentAmount || 0);
+      const remRatio = instAmt > 0 ? Math.max(0, (instAmt - Number(inst.paidAmount || 0)) / instAmt) : 0;
+      const basePrincipal = inst.amortizationAmount !== undefined && inst.amortizationAmount !== null
+        ? Number(inst.amortizationAmount)
+        : Math.max(0, instAmt - Number(inst.interestAmount || 0));
+      const pendingPrincipal = Math.round((basePrincipal * (inst.status === 'partial' ? remRatio : 1)) * 100) / 100;
 
       if (!isPaid) {
         capitalNaRua += pendingPrincipal;
@@ -1315,34 +1420,20 @@ class StateManager {
         }
       }
 
-      // Histórico de pagamentos
+      // Histórico de pagamentos (usa extração correta para rolagens com ou sem amortização parcial)
       if (inst.paymentHistory && inst.paymentHistory.length > 0) {
         inst.paymentHistory.forEach(rec => {
-          const recAmount = Number(rec.amount || 0);
-          const recDate = new Date(rec.date);
+          const recDate = toLocalDateObj(rec.date || inst.paidDate || new Date());
           const isThisMonth = recDate.getMonth() === currentMonth && recDate.getFullYear() === currentYear;
+          const bd = extractPaymentBreakdown(rec, inst);
+          const recInterestAndLate = bd.interest + bd.lateCharges;
 
-          if (rec.type === 'interest_rollover') {
-            // 100% juros líquido
-            jurosHistoricoTotal += recAmount;
-            if (isThisMonth) {
-              jurosRecebidosMes += recAmount;
-            }
-          } else {
-            // Pagamento regular de parcela: desdobra proporcionalmente entre juros e principal
-            const instTotal = Number(inst.installmentAmount || 1);
-            const instInterest = Number(inst.interestAmount || 0);
-            const interestRatio = instTotal > 0 ? (instInterest / instTotal) : 0;
-            const portionInterest = recAmount * interestRatio;
-            const portionPrincipal = recAmount - portionInterest;
+          jurosHistoricoTotal += recInterestAndLate;
+          principalHistoricoTotal += bd.principal;
 
-            jurosHistoricoTotal += portionInterest;
-            principalHistoricoTotal += portionPrincipal;
-
-            if (isThisMonth) {
-              jurosRecebidosMes += portionInterest;
-              principalRecebidoMes += portionPrincipal;
-            }
+          if (isThisMonth) {
+            jurosRecebidosMes += recInterestAndLate;
+            principalRecebidoMes += bd.principal;
           }
         });
       }

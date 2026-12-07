@@ -40,8 +40,8 @@ export function renderInstallments(options = {}) {
         lateCharges = calculateLateCharges(
           inst,
           new Date(),
-          loan.penaltyRate || settings.defaultPenaltyRate,
-          loan.dailyInterestRate || settings.defaultDailyRate
+          loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
+          loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
         );
       } else if (dueNorm === todayStr) {
         isToday = true;

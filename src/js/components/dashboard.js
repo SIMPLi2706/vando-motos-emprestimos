@@ -2,7 +2,7 @@
 // Visão Geral, Indicadores Financeiros e Painel Rápido - Vando Motos Locadora LTDA
 
 import { state } from '../state.js';
-import { formatBRL, formatDate, createWhatsAppUrl, formatDateForInput, escapeHtml, buildWhatsAppCollectionMessage } from '../utils.js';
+import { formatBRL, formatDate, createWhatsAppUrl, formatDateForInput, toLocalDateObj, escapeHtml, buildWhatsAppCollectionMessage } from '../utils.js';
 import { calculateLateCharges } from '../finance.js';
 import { icon } from '../icons.js';
 
@@ -31,11 +31,7 @@ export function renderDashboard() {
   const currentMonth = new Date().getMonth();
   const currentYear = new Date().getFullYear();
 
-  // Empréstimos ativos
-  loans.filter(l => l.status === 'active').forEach(l => {
-    lucroPrevisto += Number(l.totalInterest || 0);
-  });
-
+  // Empréstimos ativos e parcelas pendentes (evita somar contratos já pagos ou órfãos)
   // Analisa parcelas
   const todayDueList = [];
   const upcomingList = [];
@@ -44,13 +40,20 @@ export function renderDashboard() {
   const recentPayments = [];
 
   installments.forEach(inst => {
-    const isPaid = inst.status === 'paid';
+    const isPaid = inst.status === 'paid' || inst.status === 'renegotiated';
     const client = state.getClientById(inst.clientId) || { name: 'Cliente', phone: '' };
-    const pendingAmount = Number(inst.installmentAmount) - Number(inst.paidAmount || 0);
+    const loan = state.getLoanById(inst.loanId) || {};
+    const instAmt = Number(inst.installmentAmount || 0);
+    const pendingAmount = Math.max(0, instAmt - Number(inst.paidAmount || 0));
+    const remRatio = instAmt > 0 ? Math.max(0, pendingAmount / instAmt) : 0;
     const dueNorm = String(inst.dueDate || '').split('T')[0];
 
     if (!isPaid) {
-      capitalNaRua += Number(inst.amortizationAmount || pendingAmount);
+      const basePrincipal = (inst.amortizationAmount !== undefined && inst.amortizationAmount !== null)
+        ? Number(inst.amortizationAmount)
+        : Math.max(0, instAmt - Number(inst.interestAmount || 0));
+      capitalNaRua += Math.round((basePrincipal * (inst.status === 'partial' ? remRatio : 1)) * 100) / 100;
+      lucroPrevisto += Math.round((Number(inst.interestAmount || 0) * (inst.status === 'partial' ? remRatio : 1)) * 100) / 100;
 
       if (inst.promisedDate) {
         promiseList.push({ ...inst, client });
@@ -64,8 +67,8 @@ export function renderDashboard() {
         const charges = calculateLateCharges(
           inst,
           new Date(),
-          inst.penaltyRate || settings.defaultPenaltyRate,
-          inst.dailyInterestRate || settings.defaultDailyRate
+          loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
+          loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
         );
         atrasadasTotal += charges.totalUpdatedAmount;
         atrasadasQtd++;
@@ -75,7 +78,7 @@ export function renderDashboard() {
 
     if (inst.paymentHistory && inst.paymentHistory.length > 0) {
       inst.paymentHistory.forEach(rec => {
-        const recDate = new Date(rec.date);
+        const recDate = toLocalDateObj(rec.date || inst.paidDate || new Date());
         if (recDate.getMonth() === currentMonth && recDate.getFullYear() === currentYear) {
           recebidoNoMes += Number(rec.amount || 0);
         }
@@ -84,8 +87,8 @@ export function renderDashboard() {
     }
   });
 
-  recentPayments.sort((a, b) => new Date(b.date) - new Date(a.date));
-  overdueList.sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
+  recentPayments.sort((a, b) => toLocalDateObj(b.date) - toLocalDateObj(a.date));
+  overdueList.sort((a, b) => toLocalDateObj(a.dueDate) - toLocalDateObj(b.dueDate));
   promiseList.sort((a, b) => String(a.promisedDate || '').localeCompare(String(b.promisedDate || '')));
   upcomingList.sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
 

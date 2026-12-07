@@ -63,6 +63,10 @@ export function createPaymentModal() {
                 <span id="pay-overdue-days">Atrasado há 0 dias</span>
                 <span id="pay-overdue-charges">+ R$ 0,00 (Multa + Mora)</span>
               </div>
+              <label style="display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.78rem; color: var(--text-200); cursor: pointer;">
+                <input type="checkbox" id="pay-include-late-charges">
+                <span id="pay-include-late-label">Incluir multa/mora nesta cobrança</span>
+              </label>
             </div>
 
             <!-- Box Dinâmico de Rolagem de Dívida (Modelo Seu Vando) -->
@@ -167,6 +171,7 @@ export function createPaymentModal() {
   const discountEarlyBtn = modal.querySelector('#pay-btn-discount-early');
   const rolloverBox = modal.querySelector('#pay-rollover-box');
   const submitBtn = modal.querySelector('#pay-modal-submit');
+  const includeLateChk = modal.querySelector('#pay-include-late-charges');
 
   let currentMode = 'standard'; // 'standard' | 'rollover'
 
@@ -180,17 +185,27 @@ export function createPaymentModal() {
     if (e.target === modal) closeModal();
   });
 
+  function syncLateChargesInput(shouldInclude) {
+    const computed = Number(modal.dataset.computedLateCharges || 0);
+    if (includeLateChk) includeLateChk.checked = Boolean(shouldInclude && computed > 0);
+    modal.querySelector('#pay-late-charges').value = (shouldInclude && computed > 0) ? computed.toFixed(2) : '0.00';
+  }
+
   function setMode(mode) {
     currentMode = mode;
+    const computedLate = Number(modal.dataset.computedLateCharges || 0);
     if (mode === 'rollover') {
       modeRolloverBtn.classList.add('active');
-      modeRolloverBtn.style.background = 'rgba(245, 197, 24, 0.2)';
+      modeRolloverBtn.style.background = 'rgba(212, 170, 59, 0.16)';
       modeStandardBtn.classList.remove('active');
       modeStandardBtn.style.background = '';
       rolloverBox.style.display = 'block';
       submitBtn.innerHTML = `${icon('refresh', 15)} Confirmar Rolagem (Receber Juros)`;
       submitBtn.classList.remove('btn-primary');
       submitBtn.classList.add('btn-warning');
+
+      // Na rolagem de juros ("Receber Só Juros"), não embute multa/mora automaticamente acima dos 20%
+      syncLateChargesInput(false);
 
       const interest = Number(modal.dataset.interestAmount || 0);
       const charges = Number(modal.querySelector('#pay-late-charges').value || 0);
@@ -212,6 +227,7 @@ export function createPaymentModal() {
       submitBtn.classList.remove('btn-warning');
       submitBtn.classList.add('btn-primary');
       modal.querySelector('#pay-amount-label').textContent = 'Valor Efetivamente Pago (R$) *';
+      syncLateChargesInput(computedLate > 0);
       recalcSuggested();
     }
   }
@@ -280,6 +296,11 @@ export function createPaymentModal() {
   modal.querySelector('#pay-late-charges').addEventListener('input', recalcSuggested);
   modal.querySelector('#pay-discount').addEventListener('input', recalcSuggested);
   modal.querySelector('#pay-rollover-amort-input')?.addEventListener('input', recalcSuggested);
+  includeLateChk?.addEventListener('change', () => {
+    const computed = Number(modal.dataset.computedLateCharges || 0);
+    modal.querySelector('#pay-late-charges').value = includeLateChk.checked ? computed.toFixed(2) : '0.00';
+    recalcSuggested();
+  });
 
   modal.querySelector('#pay-btn-open-pix').addEventListener('click', () => {
     const instId = modal.querySelector('#pay-inst-id').value;
@@ -322,6 +343,7 @@ export function createPaymentModal() {
           paymentMethod,
           newDueDate,
           principalAmortization: pAmort,
+          lateChargesPaid,
           notes: notes || `Rolagem de dívida. Juros de ${formatBRL(interestPaid)} quitados.${pAmort > 0 ? ` Amortizou ${formatBRL(pAmort)} do capital.` : ''}`
         });
 
@@ -394,8 +416,10 @@ export function createPaymentModal() {
     modal.querySelector('#pay-inst-details').textContent = `Parcela nº ${inst.number} • Vencimento: ${formatDate(inst.dueDate)}`;
 
     const baseRemaining = Number(inst.installmentAmount) - Number(inst.paidAmount || 0);
-    const interestVal = Number(inst.interestAmount || 0);
-    const amortVal = Number(inst.amortizationAmount || (baseRemaining - interestVal));
+    const interestVal = Number(inst.interestAmount ?? 0);
+    const amortVal = (inst.amortizationAmount !== undefined && inst.amortizationAmount !== null)
+      ? Number(inst.amortizationAmount)
+      : Math.max(0, baseRemaining - interestVal);
 
     modal.dataset.baseRemaining = baseRemaining;
     modal.dataset.interestAmount = interestVal;
@@ -414,15 +438,18 @@ export function createPaymentModal() {
     const charges = calculateLateCharges(
       inst,
       new Date(),
-      loan.penaltyRate || settings.defaultPenaltyRate,
-      loan.dailyInterestRate || settings.defaultDailyRate
+      loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
+      loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
     );
 
     const overdueBox = modal.querySelector('#pay-overdue-box');
+    modal.dataset.computedLateCharges = charges.daysOverdue > 0 ? String(charges.totalLateCharges) : '0';
     if (charges.daysOverdue > 0) {
       overdueBox.style.display = 'block';
       modal.querySelector('#pay-overdue-days').textContent = `Atrasado há ${charges.daysOverdue} dias`;
       modal.querySelector('#pay-overdue-charges').textContent = `+ ${formatBRL(charges.totalLateCharges)} (Multa + Mora)`;
+      const incLbl = modal.querySelector('#pay-include-late-label');
+      if (incLbl) incLbl.textContent = `Incluir multa e mora por atraso (+${formatBRL(charges.totalLateCharges)})`;
       modal.querySelector('#pay-late-charges').value = charges.totalLateCharges.toFixed(2);
     } else {
       overdueBox.style.display = 'none';

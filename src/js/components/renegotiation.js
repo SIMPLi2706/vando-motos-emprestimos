@@ -239,12 +239,14 @@ export function renderRenegotiation(initialClientId = null) {
       currentPendingInsts = allInsts
         .filter(i => i.status !== 'paid' && i.status !== 'renegotiated')
         .map(i => {
-          const isOverdue = i.dueDate < formatDateForInput();
+          const loan = state.getLoanById(i.loanId) || {};
+          const dueNorm = String(i.dueDate || '').split('T')[0];
+          const isOverdue = dueNorm < formatDateForInput();
           const charges = calculateLateCharges(
             i,
             new Date(),
-            settings.defaultPenaltyRate,
-            settings.defaultDailyRate
+            loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
+            loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
           );
           return {
             ...i,
@@ -360,15 +362,16 @@ export function renderRenegotiation(initialClientId = null) {
         startDate
       });
 
+      const scheduleRows = schedule.schedule || [];
       container.querySelector('#reneg-sim-total-payable').textContent = formatBRL(schedule.totalPayable);
-      const singleAmount = schedule.installments[0]?.installmentAmount || 0;
+      const singleAmount = scheduleRows[0]?.installmentAmount || 0;
       container.querySelector('#reneg-sim-inst-amount').textContent = formatBRL(singleAmount);
 
-      container.querySelector('#reneg-sim-tbody').innerHTML = schedule.installments.map(i => `
+      container.querySelector('#reneg-sim-tbody').innerHTML = scheduleRows.map(i => `
         <tr>
           <td data-label="Nº">#${i.number}</td>
           <td data-label="Vencimento">${formatDate(i.dueDate)}</td>
-          <td data-label="Valor" style="text-align: right; font-weight: 700; color: var(--emerald-400);">${formatBRL(i.installmentAmount)}</td>
+          <td data-label="Valor" style="text-align: right; font-weight: 700; color: var(--green);">${formatBRL(i.installmentAmount)}</td>
         </tr>
       `).join('');
     }

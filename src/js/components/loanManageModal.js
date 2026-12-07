@@ -47,6 +47,36 @@ function createEditLoanModal() {
         <div class="modal-body" style="overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; touch-action: pan-y !important; flex: 1 1 auto; min-height: 0;">
           <input type="hidden" id="edit-loan-id">
 
+          <!-- Valores Financeiros do Contrato -->
+          <div style="background: var(--bg-3); border: 1px solid var(--border-soft); border-radius: var(--r-sm); padding: 14px; margin-bottom: 16px;">
+            <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-100); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+              <span>${icon('dollar', 15)} Capital, Taxa & Modelo de Cálculo</span>
+              <span id="edit-loan-calc-preview" style="font-size: 0.76rem; font-weight: 600; color: var(--green);">Juros: R$ 0,00 • Total: R$ 0,00</span>
+            </div>
+            <div class="form-grid">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label">Capital Emprestado (R$) *</label>
+                <input type="number" inputmode="decimal" class="form-control" id="edit-loan-principal" step="0.01" min="0.01" required style="font-weight: 700; color: var(--text-100);">
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label">Taxa de Juros (%) *</label>
+                <input type="number" inputmode="decimal" class="form-control" id="edit-loan-rate" step="0.1" min="0" required style="font-weight: 700; color: var(--yellow);">
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label">Modelo de Juros</label>
+                <select class="form-control" id="edit-loan-type">
+                  <option value="interest_only">Só Juros (Rolagem Mensal)</option>
+                  <option value="price">Tabela Price (Parcelas Fixas)</option>
+                  <option value="simple">Juros Simples (Taxa Fixa)</option>
+                  <option value="sac">Tabela SAC</option>
+                </select>
+              </div>
+            </div>
+            <small style="color: var(--text-400); font-size: 0.72rem; margin-top: 6px; display: block;">
+              Ao alterar capital, taxa ou modelo, o contrato e suas parcelas em aberto são recalculados automaticamente.
+            </small>
+          </div>
+
           <!-- Parâmetros do Contrato -->
           <div class="form-grid">
             <div class="form-group">
@@ -186,9 +216,24 @@ function createEditLoanModal() {
     });
   });
 
+  const updateEditLoanPreview = () => {
+    const p = Number(modal.querySelector('#edit-loan-principal')?.value || 0);
+    const r = Number(modal.querySelector('#edit-loan-rate')?.value || 0);
+    const juros = Math.round((p * (r / 100)) * 100) / 100;
+    const prev = modal.querySelector('#edit-loan-calc-preview');
+    if (prev) {
+      prev.textContent = `Juros p/ ciclo (${r}%): ${formatBRL(juros)} • Capital + Juros: ${formatBRL(p + juros)}`;
+    }
+  };
+  modal.querySelector('#edit-loan-principal')?.addEventListener('input', updateEditLoanPreview);
+  modal.querySelector('#edit-loan-rate')?.addEventListener('input', updateEditLoanPreview);
+
   modal.querySelector('#form-edit-loan').addEventListener('submit', (e) => {
     e.preventDefault();
     const loanId = modal.querySelector('#edit-loan-id').value;
+    const principalVal = Number(modal.querySelector('#edit-loan-principal').value);
+    const rateVal = Number(modal.querySelector('#edit-loan-rate').value);
+    const typeVal = modal.querySelector('#edit-loan-type').value;
 
     const gType = modal.querySelector('#edit-guar-type').value;
     const gDesc = modal.querySelector('#edit-guar-desc').value.trim();
@@ -215,6 +260,9 @@ function createEditLoanModal() {
 
     try {
       state.updateLoanDetails(loanId, {
+        principal: !isNaN(principalVal) && principalVal > 0 ? principalVal : undefined,
+        interestRate: !isNaN(rateVal) && rateVal >= 0 ? rateVal : undefined,
+        interestType: typeVal,
         disbursementMethod: modal.querySelector('#edit-loan-disbursement').value,
         penaltyRate: modal.querySelector('#edit-loan-penalty').value,
         dailyInterestRate: modal.querySelector('#edit-loan-daily').value,
@@ -240,7 +288,11 @@ function createEditLoanModal() {
       .sort((a, b) => a.number - b.number);
 
     modal.querySelector('#edit-loan-id').value = loanId;
-    modal.querySelector('#edit-loan-subtitle').textContent = `${client.name} • Principal: ${formatBRL(loan.principal)}`;
+    modal.querySelector('#edit-loan-subtitle').textContent = `${client.name} • Principal: ${formatBRL(loan.principal)} (${loan.interestRate || 0}%)`;
+    modal.querySelector('#edit-loan-principal').value = Number(loan.principal || 0);
+    modal.querySelector('#edit-loan-rate').value = Number(loan.interestRate ?? 20);
+    modal.querySelector('#edit-loan-type').value = loan.interestType || 'interest_only';
+    updateEditLoanPreview();
     modal.querySelector('#edit-loan-disbursement').value = loan.disbursementMethod || 'PIX';
     modal.querySelector('#edit-loan-penalty').value = loan.penaltyRate ?? 2.0;
     modal.querySelector('#edit-loan-daily').value = loan.dailyInterestRate ?? 0.1;
@@ -756,10 +808,31 @@ function createEditInstallmentModal() {
             </div>
           </div>
 
-          <div class="form-group" style="margin-bottom: 0;">
-            <label class="form-label">Valor da Parcela (R$) *</label>
-            <input type="number" inputmode="decimal" class="form-control" id="edit-inst-amount" step="0.01" min="0.01" required style="font-size: 1.1rem; font-weight: 700; color: var(--green);">
-            <small style="color: var(--text-400); font-size: 0.74rem; margin-top: 4px; display: block;">Valor da prestação acordado com o cliente</small>
+          <div style="background: var(--bg-3); border: 1px solid var(--border-soft); border-radius: var(--r-sm); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-200);">Composição Financeira da Parcela</span>
+              <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--text-300); cursor: pointer;">
+                <input type="checkbox" id="edit-inst-auto-rate" checked>
+                <span id="edit-inst-auto-rate-label">Aplicar taxa (20%) ao alterar Capital</span>
+              </label>
+            </div>
+            <div class="form-grid" style="gap: 10px;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" style="font-size: 0.74rem;">Capital / Principal (R$)</label>
+                <input type="number" inputmode="decimal" class="form-control" id="edit-inst-amort" step="0.01" min="0" style="font-weight: 700; color: var(--text-100);">
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" style="font-size: 0.74rem;">Juros do Ciclo (R$)</label>
+                <input type="number" inputmode="decimal" class="form-control" id="edit-inst-interest" step="0.01" min="0" style="font-weight: 700; color: var(--yellow);">
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" style="font-size: 0.74rem;">Valor Total da Parcela (Capital + Juros) *</label>
+              <input type="number" inputmode="decimal" class="form-control" id="edit-inst-amount" step="0.01" min="0.01" required style="font-size: 1.1rem; font-weight: 700; color: var(--green);">
+              <small style="color: var(--text-400); font-size: 0.72rem; margin-top: 4px; display: block;">
+                Ao salvar, o Capital, Juros e Total do contrato são sincronizados para evitar cobranças incorretas.
+              </small>
+            </div>
           </div>
 
           <div class="form-group" style="margin-bottom: 0;">
@@ -828,11 +901,58 @@ function createEditInstallmentModal() {
     });
   });
 
+  const amortEl = modal.querySelector('#edit-inst-amort');
+  const interestEl = modal.querySelector('#edit-inst-interest');
+  const amountEl = modal.querySelector('#edit-inst-amount');
+  const autoRateChk = modal.querySelector('#edit-inst-auto-rate');
+
+  const round2 = (v) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
+
+  amortEl.addEventListener('input', () => {
+    const cap = Math.max(0, Number(amortEl.value) || 0);
+    const rate = Number(modal.dataset.loanRate || 0);
+    if (autoRateChk.checked) {
+      const jur = round2(cap * (rate / 100));
+      interestEl.value = jur.toFixed(2);
+      amountEl.value = round2(cap + jur).toFixed(2);
+    } else {
+      const jur = Math.max(0, Number(interestEl.value) || 0);
+      amountEl.value = round2(cap + jur).toFixed(2);
+    }
+  });
+
+  interestEl.addEventListener('input', () => {
+    const cap = Math.max(0, Number(amortEl.value) || 0);
+    const jur = Math.max(0, Number(interestEl.value) || 0);
+    amountEl.value = round2(cap + jur).toFixed(2);
+  });
+
+  amountEl.addEventListener('input', () => {
+    const total = Math.max(0, Number(amountEl.value) || 0);
+    const rate = Number(modal.dataset.loanRate || 0);
+    if (autoRateChk.checked && rate > 0) {
+      const cap = round2(total / (1 + rate / 100));
+      const jur = round2(total - cap);
+      amortEl.value = cap.toFixed(2);
+      interestEl.value = jur.toFixed(2);
+    } else {
+      const cap = Math.max(0, Number(amortEl.value) || 0);
+      if (total >= cap) {
+        interestEl.value = round2(total - cap).toFixed(2);
+      } else {
+        amortEl.value = total.toFixed(2);
+        interestEl.value = '0.00';
+      }
+    }
+  });
+
   modal.querySelector('#form-edit-installment').addEventListener('submit', (e) => {
     e.preventDefault();
     const instId = modal.querySelector('#edit-inst-id').value;
     const dueDate = modal.querySelector('#edit-inst-duedate').value;
-    const installmentAmount = parseFloat(modal.querySelector('#edit-inst-amount').value);
+    const amortizationAmount = round2(parseFloat(amortEl.value) || 0);
+    const interestAmount = round2(parseFloat(interestEl.value) || 0);
+    const installmentAmount = round2(parseFloat(amountEl.value));
     const status = modal.querySelector('#edit-inst-status-select').value;
     const notes = modal.querySelector('#edit-inst-notes').value.trim();
 
@@ -844,6 +964,8 @@ function createEditInstallmentModal() {
     try {
       const updates = {
         dueDate,
+        amortizationAmount,
+        interestAmount,
         installmentAmount,
         status,
         notes,
@@ -864,9 +986,9 @@ function createEditInstallmentModal() {
         updates.paymentHistory = [];
       }
 
-      state.logAudit('EDIT_INSTALLMENT', `Parcela editada manualmente (${instId} • Venc: ${formatDate(dueDate)} • ${formatBRL(installmentAmount)})`, 'installment', instId);
+      state.logAudit('EDIT_INSTALLMENT', `Parcela editada manualmente (${instId} • Venc: ${formatDate(dueDate)} • Capital: ${formatBRL(amortizationAmount)} • Juros: ${formatBRL(interestAmount)} • Total: ${formatBRL(installmentAmount)})`, 'installment', instId);
       state.updateInstallment(instId, updates);
-      showToast('Parcela atualizada com sucesso!', 'success');
+      showToast('Parcela e contrato atualizados com sucesso!', 'success');
       closeModal();
       if (window.refreshCurrentTab) window.refreshCurrentTab();
     } catch (err) {
@@ -878,12 +1000,15 @@ function createEditInstallmentModal() {
     const inst = state.getInstallmentById(installmentId);
     if (!inst) return;
     const client = state.getClientById(inst.clientId) || { name: 'Cliente' };
-    const loan = state.getLoanById(inst.loanId) || { installmentsCount: 1 };
+    const loan = state.getLoanById(inst.loanId) || { installmentsCount: 1, interestRate: 20 };
 
+    modal.dataset.loanRate = Number(loan.interestRate ?? 0);
     modal.querySelector('#edit-inst-id').value = installmentId;
-    modal.querySelector('#edit-inst-subtitle').textContent = `${client.name} • Contrato #${inst.loanId?.substring(0, 8) || ''}`;
+    modal.querySelector('#edit-inst-subtitle').textContent = `${client.name} • Contrato #${inst.loanId?.substring(0, 8) || ''} (${loan.interestRate ?? 0}%)`;
     modal.querySelector('#edit-inst-num-label').textContent = `Parcela #${inst.number} de ${loan.installmentsCount || 1}`;
-    
+    modal.querySelector('#edit-inst-auto-rate-label').textContent = `Recalcular juros (${loan.interestRate ?? 0}%) ao alterar Capital`;
+    autoRateChk.checked = true;
+
     const statusLabels = {
       pending: 'Pendente',
       paid: 'Paga',
@@ -893,8 +1018,15 @@ function createEditInstallmentModal() {
     modal.querySelector('#edit-inst-status-badge').textContent = statusLabels[inst.status] || inst.status;
     modal.querySelector('#edit-inst-status-badge').style.color = inst.status === 'paid' ? 'var(--green)' : 'var(--yellow)';
 
+    const initAmort = inst.amortizationAmount !== undefined && inst.amortizationAmount !== null
+      ? Number(inst.amortizationAmount)
+      : Math.max(0, Number(inst.installmentAmount || 0) - Number(inst.interestAmount || 0));
+    const initInt = Number(inst.interestAmount || 0);
+
     modal.querySelector('#edit-inst-duedate').value = String(inst.dueDate || '').split('T')[0] || formatDateForInput();
-    modal.querySelector('#edit-inst-amount').value = inst.installmentAmount;
+    amortEl.value = initAmort.toFixed(2);
+    interestEl.value = initInt.toFixed(2);
+    amountEl.value = Number(inst.installmentAmount || 0).toFixed(2);
     modal.querySelector('#edit-inst-status-select').value = inst.status || 'pending';
     modal.querySelector('#edit-inst-notes').value = inst.notes || '';
 

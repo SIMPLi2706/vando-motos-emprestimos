@@ -178,13 +178,14 @@ export function createPixModal() {
       instNumber = inst.number;
       finalAmount = Number(inst.installmentAmount) - Number(inst.paidAmount || 0);
 
-      const today = new Date().toISOString().split('T')[0];
-      if (inst.dueDate < today && inst.status !== 'paid') {
+      const today = formatDateForInput();
+      const dueNorm = String(inst.dueDate || '').split('T')[0];
+      if (dueNorm < today && inst.status !== 'paid') {
         const charges = calculateLateCharges(
           inst,
           new Date(),
-          loan.penaltyRate || settings.defaultPenaltyRate,
-          loan.dailyInterestRate || settings.defaultDailyRate
+          loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
+          loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
         );
         finalAmount = charges.totalUpdatedAmount;
       }

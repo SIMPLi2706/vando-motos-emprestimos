@@ -175,8 +175,8 @@ export function renderReports() {
             const charges = calculateLateCharges(
               inst,
               todayDate,
-              loan.penaltyRate || settings.defaultPenaltyRate,
-              loan.dailyInterestRate || settings.defaultDailyRate
+              loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
+              loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
             );
             finalAmount = charges.totalUpdatedAmount;
             daysOverdue = charges.daysOverdue;

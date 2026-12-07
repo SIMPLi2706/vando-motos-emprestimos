@@ -153,8 +153,8 @@ export async function pushAllToSupabase(localData) {
       start_date: l.startDate || '',
       total_payable: Number(l.totalPayable || 0),
       total_interest: Number(l.totalInterest || 0),
-      penalty_rate: Number(l.penaltyRate || 2.0),
-      daily_interest_rate: Number(l.dailyInterestRate || 0.1),
+      penalty_rate: Number(l.penaltyRate ?? 2.0),
+      daily_interest_rate: Number(l.dailyInterestRate ?? 0.1),
       first_payment_days: Number(l.firstPaymentDays || 0),
       notes: l.notes || '',
       status: l.status || 'active',
@@ -358,8 +358,8 @@ export async function pullAllFromSupabase() {
       startDate: l.start_date,
       totalPayable: Number(l.total_payable || 0),
       totalInterest: Number(l.total_interest || 0),
-      penaltyRate: Number(l.penalty_rate || 2.0),
-      dailyInterestRate: Number(l.daily_interest_rate || 0.1),
+      penaltyRate: Number(l.penalty_rate ?? 2.0),
+      dailyInterestRate: Number(l.daily_interest_rate ?? 0.1),
       firstPaymentDays: Number(l.first_payment_days || 0),
       notes: l.notes || '',
       status: l.status || 'active',
@@ -382,6 +382,10 @@ export async function pullAllFromSupabase() {
   const installments = (resInsts.data || []).map(i => {
     const ex = (extData.installmentExtras && extData.installmentExtras[i.id]) || {};
     const method = i.payment_method || ex.paidMethod || null;
+    const hist = Array.isArray(i.payment_history) ? i.payment_history : [];
+    const rolloverHist = hist.filter(r => r && r.type === 'interest_rollover');
+    const derivedRollCount = rolloverHist.length;
+    const derivedRollInterest = rolloverHist.reduce((sum, r) => sum + Number(r.interestPaid !== undefined ? r.interestPaid : (r.amount || 0)), 0);
     return {
       id: i.id,
       loanId: i.loan_id,
@@ -397,10 +401,10 @@ export async function pullAllFromSupabase() {
       status: i.status || 'pending',
       paidMethod: method,
       paymentMethod: method,
-      paymentHistory: i.payment_history || [],
+      paymentHistory: hist,
       notes: ex.notes || '',
-      rolloverCount: Number(ex.rolloverCount || 0),
-      rolloverInterestPaid: Number(ex.rolloverInterestPaid || 0),
+      rolloverCount: Number(ex.rolloverCount || derivedRollCount || 0),
+      rolloverInterestPaid: Number(ex.rolloverInterestPaid || derivedRollInterest || 0),
       promisedDate: ex.promisedDate || null,
       promiseNote: ex.promiseNote || '',
       promiseCreatedAt: ex.promiseCreatedAt || null,

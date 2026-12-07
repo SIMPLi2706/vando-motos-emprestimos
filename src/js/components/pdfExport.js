@@ -720,8 +720,8 @@ export function generateExecutiveReportPDF(options = {}) {
       const charges = calculateLateCharges(
         inst,
         now,
-        loan.penaltyRate || settings.defaultPenaltyRate || 2,
-        loan.dailyInterestRate || settings.defaultDailyRate || 0.1
+        loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
+        loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
       );
       totalUpdated = charges.totalUpdatedAmount;
       daysLate = charges.daysOverdue;

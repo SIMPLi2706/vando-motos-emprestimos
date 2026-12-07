@@ -13,6 +13,33 @@
  * @param {string} params.startDate - Data de início/liberação (YYYY-MM-DD)
  * @param {number} params.firstPaymentDays - Dias até a primeira parcela (carência)
  */
+function parseLocalDate(dateInput) {
+  if (!dateInput) return new Date();
+  if (dateInput instanceof Date) return new Date(dateInput.getTime());
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateInput.trim())) {
+    const [y, m, d] = dateInput.trim().split('T')[0].split('-').map(Number);
+    if (y && m && d) return new Date(y, m - 1, d, 12, 0, 0);
+  }
+  return new Date(dateInput);
+}
+
+function formatLocalISO(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addMonthsClamped(baseDate, monthsToAdd) {
+  const d = new Date(baseDate.getTime());
+  const origDay = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + Number(monthsToAdd));
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(origDay, lastDay));
+  return d;
+}
+
 export function calculateAmortizationSchedule(params) {
   const PV = Number(params.principal) || 0;
   const n = parseInt(params.installmentsCount, 10) || 1;
@@ -20,21 +47,21 @@ export function calculateAmortizationSchedule(params) {
   const i = ratePct / 100;
   const type = params.interestType || 'price';
   const periodicity = params.periodicity || 'monthly';
-  const startDate = new Date(params.startDate || new Date());
+  const startDate = parseLocalDate(params.startDate || new Date());
   const graceDays = parseInt(params.firstPaymentDays, 10) || 0;
 
   let schedule = [];
   let totalInterest = 0;
   let totalPayable = 0;
 
-  // Função auxiliar para calcular data de cada parcela
+  // Função auxiliar para calcular data de cada parcela sem deslocamento de fuso UTC
   function getDueDate(index) {
-    const d = new Date(startDate);
-    
+    let d = new Date(startDate.getTime());
+
     // Se houver carência específica na primeira parcela
     if (index === 1 && graceDays > 0) {
       d.setDate(d.getDate() + graceDays);
-      return d.toISOString().split('T')[0];
+      return formatLocalISO(d);
     }
 
     if (periodicity === 'daily') {
@@ -44,12 +71,12 @@ export function calculateAmortizationSchedule(params) {
     } else if (periodicity === 'biweekly') {
       d.setDate(d.getDate() + (graceDays > 0 ? graceDays + (index - 1) * 15 : index * 15));
     } else { // monthly
-      d.setMonth(d.getMonth() + index);
+      d = addMonthsClamped(d, index);
       if (graceDays > 0) {
         d.setDate(d.getDate() + graceDays);
       }
     }
-    return d.toISOString().split('T')[0];
+    return formatLocalISO(d);
   }
 
   if (type === 'price') {
@@ -177,15 +204,17 @@ export function calculateAmortizationSchedule(params) {
  * Calcula encargos de atraso (Multa e Mora Diária).
  */
 export function calculateLateCharges(installment, targetDate = new Date(), penaltyRate = 2, dailyInterestRate = 0.1) {
-  const dueDate = new Date(installment.dueDate);
+  const dueDate = parseLocalDate(installment.dueDate);
   dueDate.setHours(0, 0, 0, 0);
 
-  const checkDate = new Date(targetDate);
+  const checkDate = parseLocalDate(targetDate);
   checkDate.setHours(0, 0, 0, 0);
 
   const diffTime = checkDate.getTime() - dueDate.getTime();
-  const daysOverdue = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+  const daysOverdue = Math.max(0, Math.round(diffTime / (1000 * 60 * 60 * 24)));
 
+  const effPenaltyRate = Math.max(0, Number(penaltyRate ?? 2));
+  const effDailyRate = Math.max(0, Number(dailyInterestRate ?? 0.1));
   const baseAmount = Number(installment.installmentAmount) - Number(installment.paidAmount || 0);
 
   if (daysOverdue <= 0 || baseAmount <= 0) {
@@ -199,10 +228,10 @@ export function calculateLateCharges(installment, targetDate = new Date(), penal
   }
 
   // Multa fixa percentual (ex: 2%)
-  const penaltyAmount = baseAmount * (penaltyRate / 100);
+  const penaltyAmount = baseAmount * (effPenaltyRate / 100);
 
   // Mora diária (ex: 0.1% ao dia)
-  const dailyInterestAmount = baseAmount * (dailyInterestRate / 100) * daysOverdue;
+  const dailyInterestAmount = baseAmount * (effDailyRate / 100) * daysOverdue;
 
   const totalLateCharges = penaltyAmount + dailyInterestAmount;
   const totalUpdatedAmount = baseAmount + totalLateCharges;

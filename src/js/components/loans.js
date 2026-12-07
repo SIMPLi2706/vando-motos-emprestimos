@@ -498,7 +498,7 @@ export function renderLoans(options = {}) {
           let tipoFormatado = 'Price';
           if (loan.interestType === 'simple') tipoFormatado = 'Simples';
           if (loan.interestType === 'sac') tipoFormatado = 'SAC';
-          if (loan.interestType === 'interest_only' || loan.interestType === 'vando_rollover') tipoFormatado = 'Só Juros (20% Rolagem)';
+          if (loan.interestType === 'interest_only' || loan.interestType === 'vando_rollover') tipoFormatado = 'Só Juros (Rolagem)';
 
           const g = loan.guarantee && (loan.guarantee.description || loan.guarantee.type) ? loan.guarantee : null;
           const av = loan.guarantor && loan.guarantor.name ? loan.guarantor : null;
