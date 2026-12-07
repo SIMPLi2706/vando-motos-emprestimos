@@ -14,6 +14,7 @@ export function renderLoans(options = {}) {
 
   const clients = state.getClients();
   const loans = state.getLoans();
+  const settings = state.getSettings();
   const todayStr = formatDateForInput();
 
   container.innerHTML = `
@@ -132,6 +133,22 @@ export function renderLoans(options = {}) {
                 </select>
               </div>
             </div>
+
+            <!-- Cobrança após o vencimento (Atraso) -->
+            <div class="form-grid" style="margin-bottom: 10px;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label">Cobrança após Vencimento (Atraso)</label>
+                <select class="form-control" id="sim-late-fee-mode">
+                  <option value="standard" ${settings.defaultLateFeeMode !== 'daily_compound' ? 'selected' : ''}>Padrão (Multa + Mora % / Rolagem)</option>
+                  <option value="daily_compound" ${settings.defaultLateFeeMode === 'daily_compound' ? 'selected' : ''}>Juros Diário Composto s/ Total (÷30/dia)</option>
+                </select>
+              </div>
+              <div class="form-group" id="sim-late-divisor-wrap" style="margin-bottom: 0; display: ${settings.defaultLateFeeMode === 'daily_compound' ? 'block' : 'none'};">
+                <label class="form-label">Divisor Diário (Total ÷ X)</label>
+                <input type="number" inputmode="numeric" class="form-control" id="sim-late-divisor" value="${settings.defaultLateDailyDivisor ?? 30}" min="1" step="1">
+              </div>
+            </div>
+            <div id="sim-daily-compound-preview" style="display: none; background: var(--bg-3); border: 1px solid var(--border-mid); border-radius: var(--r-xs); padding: 8px 12px; margin-bottom: 12px; font-size: 0.76rem; color: var(--text-200);"></div>
 
             <!-- Hero Box de Resumo Imediato (Fintech) -->
             <div class="sim-hero-box">
@@ -405,6 +422,26 @@ export function renderLoans(options = {}) {
     container.querySelector('#sim-total-juros').textContent = formatBRL(res.totalInterest);
     container.querySelector('#sim-badge-parcelas').textContent = parcelas === 1 ? '1x Pagamento Único' : `${parcelas}x parcelas`;
 
+    const lateModeEl = container.querySelector('#sim-late-fee-mode');
+    const divWrapEl = container.querySelector('#sim-late-divisor-wrap');
+    const divInputEl = container.querySelector('#sim-late-divisor');
+    const dailyPreviewEl = container.querySelector('#sim-daily-compound-preview');
+    if (lateModeEl && divWrapEl && dailyPreviewEl) {
+      const isDaily = lateModeEl.value === 'daily_compound';
+      divWrapEl.style.display = isDaily ? 'block' : 'none';
+      if (isDaily && res.totalPayable > 0) {
+        const div = Math.max(1, Number(divInputEl?.value || 30));
+        const d1Fee = Math.round((res.totalPayable / div) * 100) / 100;
+        const d1Total = Math.round((res.totalPayable + d1Fee) * 100) / 100;
+        const d2Fee = Math.round((d1Total / div) * 100) / 100;
+        const d2Total = Math.round((d1Total + d2Fee) * 100) / 100;
+        dailyPreviewEl.style.display = 'block';
+        dailyPreviewEl.innerHTML = `Juros composto após venc. (<strong>÷${div}/dia</strong>): Dia 1 <strong>+${formatBRL(d1Fee)}</strong> (${formatBRL(d1Total)}) • Dia 2 <strong>+${formatBRL(d2Fee)}</strong> (${formatBRL(d2Total)})`;
+      } else {
+        dailyPreviewEl.style.display = 'none';
+      }
+    }
+
     // Sincroniza active dos botões de parcelas (pills)
     container.querySelectorAll('.installment-pills .pill-btn').forEach(btn => {
       btn.classList.toggle('active', parseInt(btn.dataset.n, 10) === parcelas);
@@ -516,6 +553,7 @@ export function renderLoans(options = {}) {
                     Liberado em: ${formatDate(loan.startDate)} •
                     ${Number(loan.installmentsCount) === 1 ? '<strong>Pagamento Único</strong>' : `${loan.installmentsCount} parcelas`} •
                     <strong>${tipoFormatado}</strong> (${loan.interestRate}%) •
+                    ${loan.lateFeeMode === 'daily_compound' ? `<span style="color: var(--yellow);">Diário ÷${loan.lateDailyDivisor || 30} s/ Total</span> • ` : ''}
                     Saída: <strong>${escapeHtml(loan.disbursementMethod || 'PIX')}</strong>
                     ${loan.operatorName ? ` • Op: ${escapeHtml(loan.operatorName)}` : ''}
                   </div>
@@ -904,7 +942,7 @@ export function renderLoans(options = {}) {
       clientSel.addEventListener('change', updateClientInsight);
     }
 
-    const inputs = ['#sim-valor', '#sim-taxa', '#sim-tipo-juros', '#sim-periodicidade', '#sim-parcelas', '#sim-data-inicio', '#sim-carencia'];
+    const inputs = ['#sim-valor', '#sim-taxa', '#sim-tipo-juros', '#sim-periodicidade', '#sim-parcelas', '#sim-data-inicio', '#sim-carencia', '#sim-late-fee-mode', '#sim-late-divisor'];
     inputs.forEach(sel => {
       const el = container.querySelector(sel);
       if (el) {
@@ -959,6 +997,8 @@ export function renderLoans(options = {}) {
         startDate: container.querySelector('#sim-data-inicio').value,
         firstPaymentDays: container.querySelector('#sim-carencia').value,
         penaltyRate: container.querySelector('#sim-multa').value,
+        lateFeeMode: container.querySelector('#sim-late-fee-mode')?.value || 'standard',
+        lateDailyDivisor: Math.max(1, Number(container.querySelector('#sim-late-divisor')?.value || 30)),
         disbursementMethod: container.querySelector('#sim-desembolso')?.value || 'PIX',
         guarantee: (garType || garDesc || garId || garVal > 0)
           ? { type: garType, description: garDesc, identifier: garId, value: garVal }

@@ -80,6 +80,20 @@ function createEditLoanModal() {
           <!-- Parâmetros do Contrato -->
           <div class="form-grid">
             <div class="form-group">
+              <label class="form-label">Cobrança após Vencimento</label>
+              <select class="form-control" id="edit-loan-late-mode">
+                <option value="standard">Padrão (Multa + Mora %)</option>
+                <option value="daily_compound">Diário Composto s/ Total (÷30)</option>
+              </select>
+            </div>
+            <div class="form-group" id="edit-loan-divisor-group">
+              <label class="form-label">Divisor Diário (Total ÷ X)</label>
+              <input type="number" inputmode="numeric" class="form-control" id="edit-loan-late-divisor" min="1" step="1" value="30">
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
               <label class="form-label">Forma de Liberação do Valor</label>
               <select class="form-control" id="edit-loan-disbursement">
                 <option value="PIX">PIX</option>
@@ -227,6 +241,10 @@ function createEditLoanModal() {
   };
   modal.querySelector('#edit-loan-principal')?.addEventListener('input', updateEditLoanPreview);
   modal.querySelector('#edit-loan-rate')?.addEventListener('input', updateEditLoanPreview);
+  modal.querySelector('#edit-loan-late-mode')?.addEventListener('change', (e) => {
+    const grp = modal.querySelector('#edit-loan-divisor-group');
+    if (grp) grp.style.display = e.target.value === 'daily_compound' ? 'block' : 'none';
+  });
 
   modal.querySelector('#form-edit-loan').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -263,6 +281,8 @@ function createEditLoanModal() {
         principal: !isNaN(principalVal) && principalVal > 0 ? principalVal : undefined,
         interestRate: !isNaN(rateVal) && rateVal >= 0 ? rateVal : undefined,
         interestType: typeVal,
+        lateFeeMode: modal.querySelector('#edit-loan-late-mode').value,
+        lateDailyDivisor: Math.max(1, Number(modal.querySelector('#edit-loan-late-divisor').value || 30)),
         disbursementMethod: modal.querySelector('#edit-loan-disbursement').value,
         penaltyRate: modal.querySelector('#edit-loan-penalty').value,
         dailyInterestRate: modal.querySelector('#edit-loan-daily').value,
@@ -292,6 +312,9 @@ function createEditLoanModal() {
     modal.querySelector('#edit-loan-principal').value = Number(loan.principal || 0);
     modal.querySelector('#edit-loan-rate').value = Number(loan.interestRate ?? 20);
     modal.querySelector('#edit-loan-type').value = loan.interestType || 'interest_only';
+    modal.querySelector('#edit-loan-late-mode').value = loan.lateFeeMode || 'standard';
+    modal.querySelector('#edit-loan-late-divisor').value = Number(loan.lateDailyDivisor || 30);
+    modal.querySelector('#edit-loan-divisor-group').style.display = (loan.lateFeeMode === 'daily_compound') ? 'block' : 'none';
     updateEditLoanPreview();
     modal.querySelector('#edit-loan-disbursement').value = loan.disbursementMethod || 'PIX';
     modal.querySelector('#edit-loan-penalty').value = loan.penaltyRate ?? 2.0;

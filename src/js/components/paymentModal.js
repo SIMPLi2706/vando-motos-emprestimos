@@ -3,7 +3,7 @@
 
 import { state } from '../state.js';
 import { formatBRL, formatDate, formatDateForInput, showToast, addMonths } from '../utils.js';
-import { calculateLateCharges } from '../finance.js';
+import { calculateLateCharges, getLoanLateOptions } from '../finance.js';
 import { icon } from '../icons.js';
 import confetti from 'canvas-confetti';
 
@@ -63,10 +63,17 @@ export function createPaymentModal() {
                 <span id="pay-overdue-days">Atrasado há 0 dias</span>
                 <span id="pay-overdue-charges">+ R$ 0,00 (Multa + Mora)</span>
               </div>
-              <label style="display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.78rem; color: var(--text-200); cursor: pointer;">
-                <input type="checkbox" id="pay-include-late-charges">
-                <span id="pay-include-late-label">Incluir multa/mora nesta cobrança</span>
-              </label>
+              <div style="margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <select class="form-control" id="pay-late-mode-select" style="font-size: 0.76rem; min-height: 32px; padding: 4px 8px; flex: 1; min-width: 180px;">
+                  <option value="standard">Regra de Atraso: Multa + Mora Padrão</option>
+                  <option value="daily_compound">Juros Diário Composto s/ Total (÷30/dia)</option>
+                </select>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 0.76rem; color: var(--text-200); cursor: pointer;">
+                  <input type="checkbox" id="pay-include-late-charges">
+                  <span id="pay-include-late-label">Incluir encargos</span>
+                </label>
+              </div>
+              <div id="pay-daily-breakdown-preview" style="display: none; margin-top: 8px; padding: 8px 10px; background: var(--bg-3); border: 1px solid var(--border-soft); border-radius: var(--r-xs); font-size: 0.73rem; color: var(--text-200); line-height: 1.45;"></div>
             </div>
 
             <!-- Box Dinâmico de Rolagem de Dívida (Modelo Seu Vando) -->
@@ -172,6 +179,61 @@ export function createPaymentModal() {
   const rolloverBox = modal.querySelector('#pay-rollover-box');
   const submitBtn = modal.querySelector('#pay-modal-submit');
   const includeLateChk = modal.querySelector('#pay-include-late-charges');
+  const lateModeSelect = modal.querySelector('#pay-late-mode-select');
+  const dailyBreakdownBox = modal.querySelector('#pay-daily-breakdown-preview');
+  let activeInstForModal = null;
+  let activeLoanForModal = null;
+
+  function renderOverdueChargesUI(forceInclude = null) {
+    const overdueBox = modal.querySelector('#pay-overdue-box');
+    if (!activeInstForModal) return;
+    const settings = state.getSettings();
+    const baseOpts = getLoanLateOptions(activeLoanForModal || {}, settings);
+    const chosenMode = lateModeSelect ? lateModeSelect.value : baseOpts.lateFeeMode;
+
+    const charges = calculateLateCharges(
+      activeInstForModal,
+      new Date(),
+      baseOpts.penaltyRate,
+      baseOpts.dailyInterestRate,
+      { lateFeeMode: chosenMode, dailyDivisor: baseOpts.dailyDivisor }
+    );
+
+    modal.dataset.computedLateCharges = charges.daysOverdue > 0 ? String(charges.totalLateCharges) : '0';
+    if (charges.daysOverdue > 0) {
+      overdueBox.style.display = 'block';
+      modal.querySelector('#pay-overdue-days').textContent = `Atrasado há ${charges.daysOverdue} dia(s)`;
+      const modeDesc = chosenMode === 'daily_compound'
+        ? `Juros diário ÷${charges.dailyDivisor} s/ total`
+        : 'Multa + Mora';
+      modal.querySelector('#pay-overdue-charges').textContent = `+ ${formatBRL(charges.totalLateCharges)} (${modeDesc})`;
+      const incLbl = modal.querySelector('#pay-include-late-label');
+      if (incLbl) incLbl.textContent = `Incluir (+${formatBRL(charges.totalLateCharges)})`;
+
+      if (dailyBreakdownBox) {
+        if (chosenMode === 'daily_compound' && charges.dailyBreakdown?.length > 0) {
+          const previewSteps = charges.dailyBreakdown.slice(0, 5)
+            .map(s => `Dia ${s.day}: <strong>+${formatBRL(s.fee)}</strong> (${formatBRL(s.total)})`)
+            .join(' • ');
+          const extraTxt = charges.daysOverdue > 5 ? ` ... Dia ${charges.daysOverdue}: <strong>${formatBRL(charges.totalUpdatedAmount)}</strong>` : '';
+          dailyBreakdownBox.style.display = 'block';
+          dailyBreakdownBox.innerHTML = `<div>Evolução diária s/ total (÷${charges.dailyDivisor}): ${previewSteps}${extraTxt}</div>`;
+        } else {
+          dailyBreakdownBox.style.display = 'none';
+        }
+      }
+
+      if (forceInclude !== null && includeLateChk) {
+        includeLateChk.checked = forceInclude;
+      }
+      const isChecked = includeLateChk ? includeLateChk.checked : true;
+      modal.querySelector('#pay-late-charges').value = isChecked ? charges.totalLateCharges.toFixed(2) : '0.00';
+    } else {
+      overdueBox.style.display = 'none';
+      if (dailyBreakdownBox) dailyBreakdownBox.style.display = 'none';
+      modal.querySelector('#pay-late-charges').value = '0';
+    }
+  }
 
   let currentMode = 'standard'; // 'standard' | 'rollover'
 
@@ -299,6 +361,11 @@ export function createPaymentModal() {
   includeLateChk?.addEventListener('change', () => {
     const computed = Number(modal.dataset.computedLateCharges || 0);
     modal.querySelector('#pay-late-charges').value = includeLateChk.checked ? computed.toFixed(2) : '0.00';
+    recalcSuggested();
+  });
+  lateModeSelect?.addEventListener('change', () => {
+    const shouldInclude = currentMode === 'standard' || Boolean(includeLateChk?.checked);
+    renderOverdueChargesUI(shouldInclude);
     recalcSuggested();
   });
 
@@ -434,35 +501,33 @@ export function createPaymentModal() {
     const amortInput = modal.querySelector('#pay-rollover-amort-input');
     if (amortInput) amortInput.value = '0';
 
-    // Checa atraso
+    // Checa atraso (Multa+Mora ou Juros Diários Compostos sobre Total)
+    activeInstForModal = inst;
+    activeLoanForModal = loan;
+    const lateOpts = getLoanLateOptions(loan, settings);
+    if (lateModeSelect) {
+      lateModeSelect.value = lateOpts.lateFeeMode;
+      const optDaily = lateModeSelect.querySelector('option[value="daily_compound"]');
+      if (optDaily) optDaily.textContent = `Juros Diário Composto s/ Total (÷${lateOpts.dailyDivisor}/dia)`;
+    }
     const charges = calculateLateCharges(
       inst,
       new Date(),
-      loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
-      loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
+      lateOpts.penaltyRate,
+      lateOpts.dailyInterestRate,
+      lateOpts
     );
-
-    const overdueBox = modal.querySelector('#pay-overdue-box');
-    modal.dataset.computedLateCharges = charges.daysOverdue > 0 ? String(charges.totalLateCharges) : '0';
-    if (charges.daysOverdue > 0) {
-      overdueBox.style.display = 'block';
-      modal.querySelector('#pay-overdue-days').textContent = `Atrasado há ${charges.daysOverdue} dias`;
-      modal.querySelector('#pay-overdue-charges').textContent = `+ ${formatBRL(charges.totalLateCharges)} (Multa + Mora)`;
-      const incLbl = modal.querySelector('#pay-include-late-label');
-      if (incLbl) incLbl.textContent = `Incluir multa e mora por atraso (+${formatBRL(charges.totalLateCharges)})`;
-      modal.querySelector('#pay-late-charges').value = charges.totalLateCharges.toFixed(2);
-    } else {
-      overdueBox.style.display = 'none';
-      modal.querySelector('#pay-late-charges').value = '0';
-    }
 
     modal.querySelector('#pay-discount').value = '0';
     modal.querySelector('#pay-date').value = formatDateForInput();
     modal.querySelector('#pay-notes').value = '';
 
-    // Se o empréstimo for do modelo Seu Vando ou parcela única, sugere rollover (pagar só juros) como padrão
+    // Se o contrato usa Juros Diário Composto e está em atraso, sugere Quitação Total com o valor diário atualizado;
+    // caso contrário, se for 1x / Seu Vando, sugere rollover (pagar só os 20%)
     const isSingleOrRollover = Number(loan.installmentsCount || 1) === 1 || loan.interestType === 'interest_only';
-    const targetMode = options.mode || (isSingleOrRollover ? 'rollover' : 'standard');
+    const isDailyOverdue = lateOpts.lateFeeMode === 'daily_compound' && charges.daysOverdue > 0;
+    const targetMode = options.mode || (isDailyOverdue ? 'standard' : (isSingleOrRollover ? 'rollover' : 'standard'));
+    renderOverdueChargesUI(targetMode === 'standard' && charges.daysOverdue > 0);
     setMode(targetMode);
     recalcSuggested(); // Atualiza o valor sugerido ao abrir o modal
     modal.classList.add('active');

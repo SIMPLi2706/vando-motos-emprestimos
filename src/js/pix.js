@@ -4,7 +4,7 @@
 import QRCode from 'qrcode';
 import { state } from './state.js';
 import { formatBRL, formatDate, createWhatsAppUrl, showToast } from './utils.js';
-import { calculateLateCharges } from './finance.js';
+import { calculateLateCharges, getLoanLateOptions } from './finance.js';
 import { icon } from './icons.js';
 
 function crc16(data) {
@@ -181,11 +181,13 @@ export function createPixModal() {
       const today = formatDateForInput();
       const dueNorm = String(inst.dueDate || '').split('T')[0];
       if (dueNorm < today && inst.status !== 'paid') {
+        const lateOpts = getLoanLateOptions(loan, settings);
         const charges = calculateLateCharges(
           inst,
           new Date(),
-          loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
-          loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
+          lateOpts.penaltyRate,
+          lateOpts.dailyInterestRate,
+          lateOpts
         );
         finalAmount = charges.totalUpdatedAmount;
       }

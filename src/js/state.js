@@ -2,7 +2,7 @@
 // Gerenciamento de Estado, Persistência Local (LocalStorage) e Nuvem (Supabase / PostgreSQL)
 
 import { generateId, formatDateForInput, addDays, addMonths, formatDate, formatBRL, toLocalDateObj, DEFAULT_WHATSAPP_STAGE_TEMPLATES } from './utils.js';
-import { calculateAmortizationSchedule, calculateLateCharges, extractPaymentBreakdown } from './finance.js';
+import { calculateAmortizationSchedule, calculateLateCharges, extractPaymentBreakdown, getLoanLateOptions } from './finance.js';
 import { isSupabaseConfigured, pullAllFromSupabase, pushAllToSupabase, setupRealtimeSync, deleteClientFromSupabase, deleteLoanFromSupabase, wipeAllFromSupabase } from './supabaseClient.js';
 
 const STORAGE_KEY = 'vandomotos_data_v1';
@@ -17,6 +17,8 @@ const DEFAULT_SETTINGS = {
   pixHolder: 'Vando motos locadora LTDA',
   defaultPenaltyRate: 2.0, // 2% multa
   defaultDailyRate: 0.1,   // 0.1% mora ao dia
+  defaultLateFeeMode: 'standard', // 'standard' | 'daily_compound'
+  defaultLateDailyDivisor: 30,    // Divisor diário s/ total (Total ÷ 30 ao dia)
   defaultInterestRate: 20.0, // 20% juros padrão Seu Vando
   defaultInterestType: 'interest_only', // Modalidade Padrão Seu Vando (Só Juros com Rolagem Mensal)
   whatsappTemplate: DEFAULT_WHATSAPP_STAGE_TEMPLATES.dueToday,
@@ -643,11 +645,13 @@ class StateManager {
       } else if (i.status !== 'renegotiated' && i.dueDate && i.dueDate < todayStr) {
         overdueCount++;
         const parentLoan = this.getLoanById(i.loanId) || {};
+        const lateOpts = getLoanLateOptions(parentLoan, this.data.settings);
         const charges = calculateLateCharges(
           i,
           new Date(),
-          parentLoan.penaltyRate ?? 2,
-          parentLoan.dailyInterestRate ?? 0.1
+          lateOpts.penaltyRate,
+          lateOpts.dailyInterestRate,
+          lateOpts
         );
         if (charges.daysOverdue > maxDaysOverdue) maxDaysOverdue = charges.daysOverdue;
       }
@@ -773,6 +777,8 @@ class StateManager {
       startDate: loanData.startDate,
       penaltyRate: Number(loanData.penaltyRate ?? this.data.settings.defaultPenaltyRate ?? 2.0),
       dailyInterestRate: Number(loanData.dailyInterestRate ?? this.data.settings.defaultDailyRate ?? 0.1),
+      lateFeeMode: loanData.lateFeeMode || this.data.settings.defaultLateFeeMode || 'standard',
+      lateDailyDivisor: Math.max(1, Number(loanData.lateDailyDivisor ?? this.data.settings.defaultLateDailyDivisor ?? 30)),
       totalPayable: scheduleResult.totalPayable,
       totalInterest: scheduleResult.totalInterest,
       status: 'active',
@@ -826,7 +832,7 @@ class StateManager {
     return loan;
   }
 
-  updateLoanDetails(loanId, { principal, interestRate, interestType, notes, penaltyRate, dailyInterestRate, disbursementMethod, guarantee, guarantor, installmentDates = {} }) {
+  updateLoanDetails(loanId, { principal, interestRate, interestType, lateFeeMode, lateDailyDivisor, notes, penaltyRate, dailyInterestRate, disbursementMethod, guarantee, guarantor, installmentDates = {} }) {
     const loan = this.getLoanById(loanId);
     if (!loan) throw new Error('Contrato não encontrado.');
     const nowIso = new Date().toISOString();
@@ -839,6 +845,8 @@ class StateManager {
     if (principal !== undefined) loan.principal = Math.max(0, Number(principal));
     if (interestRate !== undefined) loan.interestRate = Math.max(0, Number(interestRate));
     if (interestType !== undefined) loan.interestType = interestType;
+    if (lateFeeMode !== undefined) loan.lateFeeMode = lateFeeMode;
+    if (lateDailyDivisor !== undefined) loan.lateDailyDivisor = Math.max(1, Number(lateDailyDivisor || 30));
     if (notes !== undefined) loan.notes = notes;
     if (penaltyRate !== undefined) loan.penaltyRate = Math.max(0, Number(penaltyRate));
     if (dailyInterestRate !== undefined) loan.dailyInterestRate = Math.max(0, Number(dailyInterestRate));

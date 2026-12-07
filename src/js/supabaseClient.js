@@ -220,7 +220,7 @@ export async function pushAllToSupabase(localData) {
   const loanExtras = {};
   const attachmentsByLoan = {};
   activeLoans.forEach(l => {
-    if (l.guarantee || l.guarantor || l.disbursementMethod || l.signature || l.signedAt || l.signProtocol || l.operatorName || l.settledEarlyDiscount || l.isRenegotiation) {
+    if (l.guarantee || l.guarantor || l.disbursementMethod || l.signature || l.signedAt || l.signProtocol || l.operatorName || l.settledEarlyDiscount || l.isRenegotiation || (l.lateFeeMode && l.lateFeeMode !== 'standard') || (l.lateDailyDivisor && l.lateDailyDivisor !== 30)) {
       loanExtras[l.id] = {
         guarantee: l.guarantee || null,
         guarantor: l.guarantor || null,
@@ -231,7 +231,9 @@ export async function pushAllToSupabase(localData) {
         operatorId: l.operatorId || null,
         operatorName: l.operatorName || null,
         settledEarlyDiscount: Number(l.settledEarlyDiscount || 0),
-        isRenegotiation: !!l.isRenegotiation
+        isRenegotiation: !!l.isRenegotiation,
+        lateFeeMode: l.lateFeeMode || 'standard',
+        lateDailyDivisor: Number(l.lateDailyDivisor || 30)
       };
     }
     if (l.attachments && l.attachments.length > 0) {
@@ -375,6 +377,8 @@ export async function pullAllFromSupabase() {
       operatorName: ex.operatorName || null,
       settledEarlyDiscount: Number(ex.settledEarlyDiscount || 0),
       isRenegotiation: !!ex.isRenegotiation,
+      lateFeeMode: ex.lateFeeMode || 'standard',
+      lateDailyDivisor: Number(ex.lateDailyDivisor || 30),
       attachments: attData[l.id] || []
     };
   });

@@ -3,7 +3,7 @@
 
 import { state } from '../state.js';
 import { formatBRL, formatDate, createWhatsAppUrl, formatDateForInput, showToast, escapeHtml, buildWhatsAppCollectionMessage, buildWhatsAppReceiptMessage, openWhatsAppWithPrompt } from '../utils.js';
-import { calculateLateCharges } from '../finance.js';
+import { calculateLateCharges, getLoanLateOptions } from '../finance.js';
 import { isAdmin } from './loginScreen.js';
 import { icon } from '../icons.js';
 
@@ -37,11 +37,13 @@ export function renderInstallments(options = {}) {
     if (inst.status !== 'paid') {
       if (dueNorm < todayStr) {
         isOverdue = true;
+        const lateOpts = getLoanLateOptions(loan, settings);
         lateCharges = calculateLateCharges(
           inst,
           new Date(),
-          loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
-          loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
+          lateOpts.penaltyRate,
+          lateOpts.dailyInterestRate,
+          lateOpts
         );
       } else if (dueNorm === todayStr) {
         isToday = true;
@@ -193,10 +195,13 @@ export function renderInstallments(options = {}) {
         badgeHtml = `<span class="badge badge-paid">Pago</span>`;
         amountDisplay = `<span style="font-weight: 700; color: var(--green);">${formatBRL(item.paidAmount)}</span>`;
       } else if (item.isOverdue) {
+        const feeTag = item.lateCharges.mode === 'daily_compound'
+          ? `diário ÷${item.lateCharges.dailyDivisor}`
+          : 'juros';
         badgeHtml = `<span class="badge badge-overdue">Atrasada (${item.lateCharges.daysOverdue}d)</span>`;
         amountDisplay = `
           <div style="font-weight: 800; color: var(--red);">${formatBRL(item.lateCharges.totalUpdatedAmount)}</div>
-          <div style="font-size: 0.72rem; color: var(--text-400);">(+${formatBRL(item.lateCharges.totalLateCharges)} juros)</div>
+          <div style="font-size: 0.72rem; color: var(--text-400);">(+${formatBRL(item.lateCharges.totalLateCharges)} ${feeTag})</div>
         `;
       } else if (item.isToday) {
         badgeHtml = `<span class="badge badge-today">Hoje</span>`;
@@ -316,7 +321,7 @@ export function renderInstallments(options = {}) {
                   <div style="font-size: 1.08rem; font-weight: 600; font-variant-numeric: tabular-nums; color: ${item.isOverdue ? 'var(--red)' : item.status === 'paid' ? 'var(--green)' : 'var(--text-100)'};">
                     ${item.isOverdue ? formatBRL(item.lateCharges.totalUpdatedAmount) : formatBRL(item.installmentAmount)}
                   </div>
-                  ${item.isOverdue ? `<div style="font-size: 0.68rem; color: var(--text-400); font-variant-numeric: tabular-nums;">Orig: ${formatBRL(item.installmentAmount)}</div>` : ''}
+                  ${item.isOverdue ? `<div style="font-size: 0.68rem; color: var(--text-400); font-variant-numeric: tabular-nums;">Orig: ${formatBRL(item.installmentAmount)}${item.lateCharges.mode === 'daily_compound' ? ` • Diário ÷${item.lateCharges.dailyDivisor}` : ''}</div>` : ''}
                 </div>
               </div>
 

@@ -3,7 +3,7 @@
 
 import { state } from '../state.js';
 import { formatBRL, formatDate, createWhatsAppUrl, formatDateForInput, toLocalDateObj, escapeHtml, buildWhatsAppCollectionMessage } from '../utils.js';
-import { calculateLateCharges } from '../finance.js';
+import { calculateLateCharges, getLoanLateOptions } from '../finance.js';
 import { icon } from '../icons.js';
 
 export function renderDashboard() {
@@ -64,11 +64,13 @@ export function renderDashboard() {
       } else if (dueNorm > todayStr && dueNorm <= plus3Str) {
         upcomingList.push({ ...inst, client });
       } else if (dueNorm < todayStr) {
+        const lateOpts = getLoanLateOptions(loan, settings);
         const charges = calculateLateCharges(
           inst,
           new Date(),
-          loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
-          loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
+          lateOpts.penaltyRate,
+          lateOpts.dailyInterestRate,
+          lateOpts
         );
         atrasadasTotal += charges.totalUpdatedAmount;
         atrasadasQtd++;

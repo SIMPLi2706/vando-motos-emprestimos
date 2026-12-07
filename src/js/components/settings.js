@@ -120,13 +120,29 @@ export function renderSettings() {
 
           <div class="form-grid">
             <div class="form-group">
+              <label class="form-label">Cobrança Padrão após Vencimento</label>
+              <select class="form-control" id="set-late-fee-mode">
+                <option value="standard" ${(settings.defaultLateFeeMode !== 'daily_compound') ? 'selected' : ''}>Padrão (Multa fixa % + Mora diária %)</option>
+                <option value="daily_compound" ${settings.defaultLateFeeMode === 'daily_compound' ? 'selected' : ''}>Juros Diário Composto s/ Total (÷30 ao dia)</option>
+              </select>
+              <small style="color: var(--text-400); font-size: 0.72rem; margin-top: 3px; display: block;">Ex ÷30: 12.000 → Dia 1: +400 → Dia 2: +413,33...</small>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Divisor Diário Composto (Total ÷ X)</label>
+              <input type="number" class="form-control" id="set-late-daily-divisor" value="${settings.defaultLateDailyDivisor ?? 30}" min="1" step="1" required>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
               <label class="form-label">Multa por Atraso (%)</label>
-              <input type="number" class="form-control" id="set-penalty-rate" value="${settings.defaultPenaltyRate || 2.0}" step="0.1" required>
+              <input type="number" class="form-control" id="set-penalty-rate" value="${settings.defaultPenaltyRate ?? 2.0}" step="0.1" required>
             </div>
 
             <div class="form-group">
               <label class="form-label">Juros de Mora Diários (%)</label>
-              <input type="number" class="form-control" id="set-daily-rate" value="${settings.defaultDailyRate || 0.1}" step="0.01" required>
+              <input type="number" class="form-control" id="set-daily-rate" value="${settings.defaultDailyRate ?? 0.1}" step="0.01" required>
             </div>
           </div>
 
@@ -457,8 +473,10 @@ export function renderSettings() {
         pixType: container.querySelector('#set-pix-type').value,
         pixKey: container.querySelector('#set-pix-key').value,
         pixHolder: container.querySelector('#set-pix-holder').value,
-        defaultInterestRate: Number(container.querySelector('#set-interest-rate')?.value || 20),
+        defaultInterestRate: Number(container.querySelector('#set-interest-rate')?.value ?? 20),
         defaultInterestType: container.querySelector('#set-interest-type')?.value || 'interest_only',
+        defaultLateFeeMode: container.querySelector('#set-late-fee-mode')?.value || 'standard',
+        defaultLateDailyDivisor: Math.max(1, Number(container.querySelector('#set-late-daily-divisor')?.value || 30)),
         defaultPenaltyRate: Number(container.querySelector('#set-penalty-rate').value),
         defaultDailyRate: Number(container.querySelector('#set-daily-rate').value)
       });

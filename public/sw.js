@@ -1,8 +1,8 @@
 // public/sw.js
 // Service Worker para Gestão de Crédito & Finanças - PWA Offline & Auto-Update
-// Versão do Cache: v28 (Correcao de fuso horario, juros 20%, rolagem sem multa oculta, edicao de parcela/contrato e renegociacao)
+// Versão do Cache: v29 (Nova funcao de Juros Diario Composto sobre o Valor Total apos vencimento)
 
-const CACHE_NAME = 'vandomotos-fintech-v28';
+const CACHE_NAME = 'vandomotos-fintech-v29';
 
 const PRECACHE_ASSETS = [
   '/',

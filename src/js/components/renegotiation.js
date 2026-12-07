@@ -3,7 +3,7 @@
 
 import { state } from '../state.js';
 import { formatBRL, formatDate, formatDateForInput, addMonths, showToast } from '../utils.js';
-import { calculateLateCharges, calculateAmortizationSchedule } from '../finance.js';
+import { calculateLateCharges, calculateAmortizationSchedule, getLoanLateOptions } from '../finance.js';
 import { icon } from '../icons.js';
 
 export function renderRenegotiation(initialClientId = null) {
@@ -242,11 +242,13 @@ export function renderRenegotiation(initialClientId = null) {
           const loan = state.getLoanById(i.loanId) || {};
           const dueNorm = String(i.dueDate || '').split('T')[0];
           const isOverdue = dueNorm < formatDateForInput();
+          const lateOpts = getLoanLateOptions(loan, settings);
           const charges = calculateLateCharges(
             i,
             new Date(),
-            loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
-            loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
+            lateOpts.penaltyRate,
+            lateOpts.dailyInterestRate,
+            lateOpts
           );
           return {
             ...i,

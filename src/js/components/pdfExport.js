@@ -4,7 +4,7 @@
 
 import { state } from '../state.js';
 import { formatBRL, formatDate, formatDateForInput, getDaysDiff, showToast, escapeHtml, maskCPF } from '../utils.js';
-import { calculateLateCharges, extractPaymentBreakdown } from '../finance.js';
+import { calculateLateCharges, extractPaymentBreakdown, getLoanLateOptions } from '../finance.js';
 import { icon } from '../icons.js';
 
 const MESES = [
@@ -717,11 +717,13 @@ export function generateExecutiveReportPDF(options = {}) {
     let dailyVal = 0;
 
     try {
+      const lateOpts = getLoanLateOptions(loan, settings);
       const charges = calculateLateCharges(
         inst,
         now,
-        loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
-        loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
+        lateOpts.penaltyRate,
+        lateOpts.dailyInterestRate,
+        lateOpts
       );
       totalUpdated = charges.totalUpdatedAmount;
       daysLate = charges.daysOverdue;

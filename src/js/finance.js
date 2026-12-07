@@ -201,9 +201,23 @@ export function calculateAmortizationSchedule(params) {
 }
 
 /**
- * Calcula encargos de atraso (Multa e Mora Diária).
+ * Retorna as opções de cálculo de atraso combinando configurações do contrato e globais.
  */
-export function calculateLateCharges(installment, targetDate = new Date(), penaltyRate = 2, dailyInterestRate = 0.1) {
+export function getLoanLateOptions(loan = {}, settings = {}) {
+  return {
+    penaltyRate: Number(loan?.penaltyRate ?? settings?.defaultPenaltyRate ?? 2),
+    dailyInterestRate: Number(loan?.dailyInterestRate ?? settings?.defaultDailyRate ?? 0.1),
+    lateFeeMode: loan?.lateFeeMode || settings?.defaultLateFeeMode || 'standard',
+    dailyDivisor: Math.max(1, Number(loan?.lateDailyDivisor ?? settings?.defaultLateDailyDivisor ?? 30))
+  };
+}
+
+/**
+ * Calcula encargos de atraso:
+ * - 'standard': Multa fixa (%) + Mora diária simples (%)
+ * - 'daily_compound': Juros compostos diários sobre o valor total (Total ÷ divisor por dia, ex: ÷ 30 = +400, +413,33...)
+ */
+export function calculateLateCharges(installment, targetDate = new Date(), penaltyRate = 2, dailyInterestRate = 0.1, options = {}) {
   const dueDate = parseLocalDate(installment.dueDate);
   dueDate.setHours(0, 0, 0, 0);
 
@@ -213,9 +227,11 @@ export function calculateLateCharges(installment, targetDate = new Date(), penal
   const diffTime = checkDate.getTime() - dueDate.getTime();
   const daysOverdue = Math.max(0, Math.round(diffTime / (1000 * 60 * 60 * 24)));
 
+  const lateFeeMode = options?.lateFeeMode || 'standard';
+  const dailyDivisor = Math.max(1, Number(options?.dailyDivisor ?? 30));
   const effPenaltyRate = Math.max(0, Number(penaltyRate ?? 2));
   const effDailyRate = Math.max(0, Number(dailyInterestRate ?? 0.1));
-  const baseAmount = Number(installment.installmentAmount) - Number(installment.paidAmount || 0);
+  const baseAmount = Math.max(0, Number(installment.installmentAmount) - Number(installment.paidAmount || 0));
 
   if (daysOverdue <= 0 || baseAmount <= 0) {
     return {
@@ -223,7 +239,36 @@ export function calculateLateCharges(installment, targetDate = new Date(), penal
       penaltyAmount: 0,
       dailyInterestAmount: 0,
       totalLateCharges: 0,
-      totalUpdatedAmount: round(baseAmount)
+      totalUpdatedAmount: round(baseAmount),
+      mode: lateFeeMode,
+      dailyDivisor,
+      dailyBreakdown: []
+    };
+  }
+
+  if (lateFeeMode === 'daily_compound') {
+    let runningTotal = round(baseAmount);
+    const dailyBreakdown = [];
+    const maxDays = Math.min(daysOverdue, 3650);
+
+    for (let day = 1; day <= maxDays; day++) {
+      const fee = round(runningTotal / dailyDivisor);
+      runningTotal = round(runningTotal + fee);
+      if (day <= 31) {
+        dailyBreakdown.push({ day, fee, total: runningTotal });
+      }
+    }
+
+    const totalLateCharges = round(Math.max(0, runningTotal - baseAmount));
+    return {
+      daysOverdue,
+      penaltyAmount: 0,
+      dailyInterestAmount: totalLateCharges,
+      totalLateCharges,
+      totalUpdatedAmount: runningTotal,
+      mode: 'daily_compound',
+      dailyDivisor,
+      dailyBreakdown
     };
   }
 
@@ -241,7 +286,10 @@ export function calculateLateCharges(installment, targetDate = new Date(), penal
     penaltyAmount: round(penaltyAmount),
     dailyInterestAmount: round(dailyInterestAmount),
     totalLateCharges: round(totalLateCharges),
-    totalUpdatedAmount: round(totalUpdatedAmount)
+    totalUpdatedAmount: round(totalUpdatedAmount),
+    mode: 'standard',
+    dailyDivisor,
+    dailyBreakdown: []
   };
 }
 

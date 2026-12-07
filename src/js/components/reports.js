@@ -6,7 +6,7 @@
 
 import { state } from '../state.js';
 import { formatBRL, formatDate, formatDateForInput, escapeHtml } from '../utils.js';
-import { calculateLateCharges, extractPaymentBreakdown } from '../finance.js';
+import { calculateLateCharges, extractPaymentBreakdown, getLoanLateOptions } from '../finance.js';
 import { openMonthlyReportModal, openAdvancedReportPdfModal, generateExecutiveReportPDF } from './pdfExport.js';
 import { icon } from '../icons.js';
 
@@ -172,11 +172,13 @@ export function renderReports() {
         let daysOverdue = 0;
         if (isOverdue) {
           try {
+            const lateOpts = getLoanLateOptions(loan, settings);
             const charges = calculateLateCharges(
               inst,
               todayDate,
-              loan.penaltyRate ?? settings.defaultPenaltyRate ?? 2,
-              loan.dailyInterestRate ?? settings.defaultDailyRate ?? 0.1
+              lateOpts.penaltyRate,
+              lateOpts.dailyInterestRate,
+              lateOpts
             );
             finalAmount = charges.totalUpdatedAmount;
             daysOverdue = charges.daysOverdue;
