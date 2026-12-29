@@ -6,6 +6,7 @@ import { state } from '../state.js';
 import { formatBRL, formatDate, formatDateExtenso, numeroParaExtenso, createWhatsAppUrl, showToast, escapeHtml, buildWhatsAppReceiptMessage, openWhatsAppWithPrompt } from '../utils.js';
 import { BRASAO_BRASIL_B64 } from '../brasaoBase64.js';
 import { getPromissorySigningUrl } from './publicSignPortal.js';
+import { downloadContractPdf } from '../contractPdf.js';
 import { icon } from '../icons.js';
 
 export const MESES_CAP = [
@@ -77,9 +78,15 @@ export function renderSinglePromissoryCard(installment, loan, client, settings, 
     const sigProto = sig.protocol || '';
 
     signatureAreaHtml = `
-      <div style="text-align: center; margin-bottom: 2px;">
-        <img src="${sigImg}" style="max-height: 48px; max-width: 210px; display: inline-block;" alt="Assinatura Digital">
-      </div>
+      ${sigImg ? `
+        <div style="text-align: center; margin-bottom: 2px;">
+          <img src="${sigImg}" style="max-height: 48px; max-width: 210px; display: inline-block;" alt="Assinatura Digital">
+        </div>
+      ` : `
+        <div style="border: 1px solid #16a34a; background: rgba(22, 163, 74, 0.08); border-radius: 4px; padding: 4px 8px; margin-bottom: 4px; text-align: center; font-size: 6.8pt; color: #166534; font-weight: 800;">
+          🏛️ ASSINATURA ELETRÔNICA ${escapeHtml(sig.method || 'GOV.BR')}
+        </div>
+      `}
       <div class="paw-line"></div>
       <div class="paw-name" style="color: #000000 !important;">${escapeHtml(emitenteNome)}</div>
       <div style="font-size: 6.5pt; color: #166534; font-weight: 700; font-family: monospace; margin-top: 2px; line-height: 1.2;">
@@ -237,9 +244,15 @@ export function renderDebtConfessionContract(loan, client, loanInsts = [], setti
     const sigDate = sig.dateFormatted || (sig.timestamp ? formatDate(sig.timestamp) : '');
     const sigProto = sig.protocol || '';
     debtorSigHtml = `
-      <div style="margin-bottom: 2px;">
-        <img src="${sigImg}" style="max-height: 46px; max-width: 210px; display: inline-block;" alt="Assinatura Digital">
-      </div>
+      ${sigImg ? `
+        <div style="margin-bottom: 2px;">
+          <img src="${sigImg}" style="max-height: 46px; max-width: 210px; display: inline-block;" alt="Assinatura Digital">
+        </div>
+      ` : `
+        <div style="border: 1px solid #16a34a; background: rgba(22, 163, 74, 0.08); border-radius: 4px; padding: 5px 8px; margin-bottom: 6px; font-size: 7pt; color: #166534; font-weight: 800;">
+          🏛️ ASSINATURA ELETRÔNICA ${escapeHtml(sig.method || 'GOV.BR')}
+        </div>
+      `}
       <div style="border-top: 1px solid #0f172a; padding-top: 4px; font-weight: 700; font-size: 9pt;">
         ${escapeHtml(client.name || 'Devedor')}<br>
         <span style="font-weight: 400; font-size: 8pt;">DEVEDOR(A) • CPF/CNPJ: ${escapeHtml(client.cpf || 'N/I')}</span>
@@ -482,13 +495,15 @@ export function createReceiptModal() {
       <div class="modal-footer" style="flex-wrap: wrap; gap: 8px; justify-content: flex-end;">
         <button type="button" class="btn btn-secondary" id="doc-modal-close-btn">Fechar</button>
         <button type="button" class="btn btn-secondary" id="doc-modal-copy-link-btn" title="Copiar link do contrato para enviar ao cliente">${icon('link', 14)} Copiar Link</button>
+        <button type="button" class="btn btn-secondary" id="doc-modal-download-pdf-btn" title="Baixar arquivo .pdf real pronto para enviar ao Gov.br">${icon('download', 14)} Baixar PDF (Gov.br)</button>
+        <button type="button" class="btn btn-secondary" id="doc-modal-mark-signed-btn" style="color: var(--green-light); border-color: rgba(16, 185, 129, 0.35);" title="Confirmar que o cliente enviou o PDF assinado pelo Gov.br">${icon('checkCircle', 14)} Confirmar Gov.br</button>
         <a href="https://assinador.iti.br/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" id="doc-modal-gov-btn" style="color: #93c5fa; border-color: rgba(96, 165, 250, 0.4); font-weight: 700;" title="Abrir Assinador Eletrônico Oficial do Gov.br">
           ${icon('externalLink', 14)} Assinador Gov.br
         </a>
         <button type="button" class="btn btn-whatsapp" id="doc-modal-wpp-btn" style="background: #25d366; color: #fff; font-weight: 700; border: none;">
           ${icon('whatsapp', 14)} Enviar p/ Assinar no Gov.br
         </button>
-        <button type="button" class="btn btn-primary" id="doc-modal-print-btn">${icon('print', 14)} Imprimir / Salvar PDF</button>
+        <button type="button" class="btn btn-primary" id="doc-modal-print-btn">${icon('print', 14)} Imprimir / PDF</button>
       </div>
     </div>
   `;
@@ -498,6 +513,8 @@ export function createReceiptModal() {
   const closeBtn = modal.querySelector('#doc-modal-close');
   const closeBtn2 = modal.querySelector('#doc-modal-close-btn');
   const printBtn = modal.querySelector('#doc-modal-print-btn');
+  const downloadPdfBtn = modal.querySelector('#doc-modal-download-pdf-btn');
+  const markSignedBtn = modal.querySelector('#doc-modal-mark-signed-btn');
   const wppBtn = modal.querySelector('#doc-modal-wpp-btn');
   const copyLinkBtn = modal.querySelector('#doc-modal-copy-link-btn');
   const govBtn = modal.querySelector('#doc-modal-gov-btn');
@@ -690,6 +707,8 @@ export function createReceiptModal() {
     wppBtn.style.display = 'inline-flex';
     wppBtn.innerHTML = `${icon('whatsapp', 14)} Enviar Recibo no WhatsApp`;
     if (govBtn) govBtn.style.display = 'none';
+    if (downloadPdfBtn) downloadPdfBtn.style.display = 'none';
+    if (markSignedBtn) markSignedBtn.style.display = 'none';
     modal.querySelector('#doc-modal-title').innerHTML = `${icon('fileText', 18)} Recibo de Pagamento`;
 
     const lastPayment = (inst.paymentHistory && inst.paymentHistory.length > 0)
@@ -843,6 +862,37 @@ export function createReceiptModal() {
     wppBtn.style.display = 'inline-flex';
     wppBtn.innerHTML = `${icon('whatsapp', 14)} Enviar p/ Assinar no Gov.br`;
     if (govBtn) govBtn.style.display = 'inline-flex';
+    if (downloadPdfBtn) {
+      downloadPdfBtn.style.display = 'inline-flex';
+      downloadPdfBtn.onclick = async () => {
+        try {
+          const latestLoan = state.getLoanById(loan.id) || loan;
+          const res = await downloadContractPdf({
+            loan: latestLoan,
+            client,
+            installments: loanInsts,
+            settings,
+            docMode: 'both'
+          });
+          showToast(`PDF "${res.filename}" gerado! Pronto para assinatura no assinador.iti.br.`, 'success');
+        } catch (err) {
+          showToast('Erro ao gerar PDF: ' + (err.message || err), 'error');
+        }
+      };
+    }
+    if (markSignedBtn) {
+      const alreadySigned = !!(loan.signature || localStorage.getItem(`vando_signed_${loan.id}`));
+      markSignedBtn.style.display = alreadySigned ? 'none' : 'inline-flex';
+      markSignedBtn.onclick = () => {
+        const proto = prompt('Código/protocolo do Gov.br ou observação (opcional):', '');
+        if (proto === null) return;
+        state.markLoanSigned(loan.id, { method: 'GOV.BR', protocol: proto.trim() || undefined });
+        markSignedBtn.style.display = 'none';
+        if (renderCurrentDocFn) renderCurrentDocFn();
+        if (window.refreshCurrentTab) window.refreshCurrentTab();
+        showToast('Contrato confirmado como Assinado via Gov.br!', 'success');
+      };
+    }
 
     // Monta as opções do seletor
     selectView.innerHTML = `

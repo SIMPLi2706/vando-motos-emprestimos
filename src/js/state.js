@@ -119,6 +119,11 @@ class StateManager {
   }
 
   initSupabaseSync() {
+    // Em modo de visualização pública (?sign=...), não sincroniza a carteira privada da empresa
+    if (typeof window !== 'undefined' && window.location && window.location.search) {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('sign') || sp.get('assinar')) return;
+    }
     if (isSupabaseConfigured()) {
       this._lastLocalSave = Date.now();
       setTimeout(() => {
@@ -186,6 +191,10 @@ class StateManager {
   }
 
   async syncFromSupabase() {
+    if (typeof window !== 'undefined' && window.location && window.location.search) {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('sign') || sp.get('assinar')) return;
+    }
     if (!isSupabaseConfigured()) return;
     if (this._syncPromise) return this._syncPromise;
 
@@ -1013,6 +1022,42 @@ class StateManager {
     loan.updatedAt = new Date().toISOString();
     this.logAudit('REMOVE_ATTACHMENT', `Anexo removido do contrato ${loanId}`, 'loan', loanId);
     this.save();
+  }
+
+  markLoanSigned(loanId, signatureInfo = {}) {
+    const loan = this.getLoanById(loanId);
+    if (!loan) throw new Error('Contrato não encontrado.');
+    const nowIso = new Date().toISOString();
+    const dateFormatted = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' }).format(new Date());
+    const protocol = signatureInfo.protocol || `${signatureInfo.method === 'GOV.BR' ? 'GOVBR' : 'SIG'}-${Date.now().toString(36).toUpperCase()}`;
+
+    const sigObj = {
+      method: signatureInfo.method || 'GOV.BR',
+      dataUrl: signatureInfo.dataUrl || '',
+      protocol,
+      timestamp: signatureInfo.timestamp || nowIso,
+      dateFormatted: signatureInfo.dateFormatted || dateFormatted,
+      notes: signatureInfo.notes || ''
+    };
+
+    loan.signature = sigObj;
+    loan.signedAt = sigObj.timestamp;
+    loan.signProtocol = protocol;
+    loan.updatedAt = nowIso;
+
+    try {
+      localStorage.setItem(`vando_signed_${loan.id}`, JSON.stringify(sigObj));
+    } catch (e) {}
+
+    const client = this.getClientById(loan.clientId);
+    this.logAudit(
+      'SIGN_LOAN',
+      `Contrato assinado (${sigObj.method}) • ${client ? client.name : loanId} • Prot: ${protocol}`,
+      'loan',
+      loanId
+    );
+    this.save();
+    return loan;
   }
 
   updateInstallment(id, updates = {}) {

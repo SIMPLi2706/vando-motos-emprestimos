@@ -1,8 +1,8 @@
 // public/sw.js
 // Service Worker para Gestão de Crédito & Finanças - PWA Offline & Auto-Update
-// Versão do Cache: v29 (Nova funcao de Juros Diario Composto sobre o Valor Total apos vencimento)
+// Versão do Cache: v30 (Geracao real de PDF para Gov.br, assinatura Gov.br/presencial e correcao mobile)
 
-const CACHE_NAME = 'vandomotos-fintech-v29';
+const CACHE_NAME = 'vandomotos-fintech-v30';
 
 const PRECACHE_ASSETS = [
   '/',

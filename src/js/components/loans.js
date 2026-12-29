@@ -2,9 +2,11 @@
 // Simulador Dinâmico, Emissão de Novos Empréstimos e Gestão de Contratos - Vando Motos Locadora LTDA
 
 import { state } from '../state.js';
-import { formatBRL, formatDate, formatDateForInput, createWhatsAppUrl, showToast, escapeHtml, maskCPF, maskPhone } from '../utils.js';
+import { formatBRL, formatDate, formatDateForInput, createWhatsAppUrl, openWhatsAppWithPrompt, showToast, escapeHtml, maskCPF, maskPhone } from '../utils.js';
 import { calculateAmortizationSchedule } from '../finance.js';
 import { getPromissorySigningUrl } from './publicSignPortal.js';
+import { openSignaturePad } from './signaturePad.js';
+import { downloadContractPdf } from '../contractPdf.js';
 import { isAdmin } from './loginScreen.js';
 import { icon } from '../icons.js';
 
@@ -709,20 +711,7 @@ export function renderLoans(options = {}) {
           `_Validade jurídica nacional garantida pela Lei Federal nº 14.063/2020 e Decreto nº 10.543/2020._\n` +
           `━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
 
-        if (client.phone) {
-          const url = createWhatsAppUrl(client.phone, msg);
-          window.open(url, '_blank');
-        } else {
-          const inputPhone = prompt('O cliente não possui telefone cadastrado. Digite o número com DDD para abrir o WhatsApp (ex: 69999999999):');
-          if (inputPhone) {
-            const url = createWhatsAppUrl(inputPhone, msg);
-            window.open(url, '_blank');
-          } else {
-            navigator.clipboard.writeText(msg).then(() => {
-              showToast('Mensagem com link copiada para a área de transferência!');
-            });
-          }
-        }
+        openWhatsAppWithPrompt(client.phone, msg, 'Mensagem com link copiada para a área de transferência!');
       });
     });
 
@@ -743,14 +732,53 @@ export function renderLoans(options = {}) {
         if (!loan || !window.openActionSheet) return;
         const client = state.getClientById(loan.clientId) || { name: 'Cliente' };
 
+        const isSigned = !!(loan.signature || localStorage.getItem(`vando_signed_${loan.id}`));
+        const loanInsts = allInsts.filter(i => i.loanId === loan.id);
+
         window.openActionSheet({
           title: `Contrato • ${client.name}`,
           subtitle: `Total: ${formatBRL(loan.totalPayable)} • ${Number(loan.installmentsCount) === 1 ? 'Única (Seu Vando)' : loan.installmentsCount + ' parcelas'}`,
           items: [
             {
+              icon: icon('download', 18),
+              label: 'Baixar PDF do Contrato (Gov.br)',
+              description: 'Gera o arquivo .pdf real pronto para assinar',
+              onClick: async () => {
+                const res = await downloadContractPdf({ loan, client, installments: loanInsts, settings, docMode: 'both' });
+                showToast(`PDF "${res.filename}" baixado!`, 'success');
+              }
+            },
+            ...(!isSigned ? [
+              {
+                icon: icon('checkCircle', 18),
+                label: 'Confirmar Assinatura Gov.br',
+                description: 'Marcar contrato como assinado pelo cliente',
+                onClick: () => {
+                  const proto = prompt('Informe o código/protocolo do Gov.br ou observação (opcional):', '');
+                  if (proto === null) return;
+                  state.markLoanSigned(loanId, { method: 'GOV.BR', protocol: proto.trim() || undefined });
+                  showToast('Contrato marcado como Assinado via Gov.br!', 'success');
+                  window.refreshCurrentTab();
+                }
+              },
+              {
+                icon: icon('pen', 18),
+                label: 'Assinar na Tela (Presencial)',
+                description: 'Capturar assinatura com o dedo na tela',
+                onClick: async () => {
+                  const sigData = await openSignaturePad({ title: 'Assinatura do Contrato', signerName: client.name });
+                  if (sigData) {
+                    state.markLoanSigned(loanId, { ...sigData, method: 'PRESENCIAL' });
+                    showToast('Assinatura presencial registrada no contrato!', 'success');
+                    window.refreshCurrentTab();
+                  }
+                }
+              }
+            ] : []),
+            {
               icon: icon('sliders', 18),
               label: 'Editar Dados do Contrato',
-              description: 'Ajustar garantias, avalista ou observações',
+              description: 'Ajustar capital, taxa, atraso ou vencimentos',
               onClick: () => window.openLoanEditModal(loanId)
             },
             {

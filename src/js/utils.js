@@ -445,17 +445,23 @@ export function buildWhatsAppReceiptMessage({ installment, loan = {}, client = {
  * Abre WhatsApp com a mensagem ou solicita número se não houver telefone cadastrado
  */
 export function openWhatsAppWithPrompt(phone, message, copiedLabel = 'Mensagem copiada para a área de transferência!') {
+  const openSafeUrl = (url) => {
+    const win = window.open(url, '_blank');
+    if (win === null) {
+      window.location.href = url;
+    }
+  };
   if (phone && String(phone).replace(/\D/g, '').length >= 8) {
     const url = createWhatsAppUrl(phone, message);
     if (url) {
-      window.open(url, '_blank');
+      openSafeUrl(url);
       return;
     }
   }
   const inputPhone = prompt('O cliente não possui telefone cadastrado. Digite o número com DDD para abrir o WhatsApp (ex: 69999999999):');
   if (inputPhone && inputPhone.replace(/\D/g, '').length >= 8) {
     const url = createWhatsAppUrl(inputPhone, message);
-    if (url) window.open(url, '_blank');
+    if (url) openSafeUrl(url);
   } else if (navigator.clipboard) {
     navigator.clipboard.writeText(message).then(() => {
       showToast(copiedLabel);

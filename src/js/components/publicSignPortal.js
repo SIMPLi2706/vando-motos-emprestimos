@@ -2,8 +2,9 @@
 // Portal Público de Visualização, Impressão e Assinatura Digital de Notas Promissórias - Vando Motos Locadora LTDA
 // Validade Jurídica: MP nº 2.200-2/2001 e Lei Federal nº 14.063/2020 (Assinatura Eletrônica Avançada)
 
-import { formatBRL, formatDate, createWhatsAppUrl, showToast, escapeHtml } from '../utils.js';
+import { formatBRL, formatDate, createWhatsAppUrl, showToast, escapeHtml, openWhatsAppWithPrompt } from '../utils.js';
 import { renderSinglePromissoryCard, renderDebtConfessionContract } from './receiptModal.js';
+import { generateContractPdf, downloadContractPdf } from '../contractPdf.js';
 import { icon } from '../icons.js';
 import { state } from '../state.js';
 
@@ -15,8 +16,9 @@ export function createPromissorySigningToken(loan, client, installment, settings
     ? state.getInstallments({ loanId: loan.id })
     : [];
 
+  const sigMeta = loan.signature || (installment && installment.signature) || null;
   const payload = {
-    v: 2,
+    v: 3,
     loanId: loan.id,
     instNum: installment ? installment.number : 1,
     clientId: client.id || '',
@@ -28,17 +30,21 @@ export function createPromissorySigningToken(loan, client, installment, settings
     principal: Number(loan.principal || 0),
     totalPayable: Number(loan.totalPayable || loan.principal || 0),
     interestRate: Number(loan.interestRate || 0),
-    interestType: loan.interestType || 'simple',
+    interestType: loan.interestType || 'interest_only',
+    lateFeeMode: loan.lateFeeMode || 'standard',
+    lateDailyDivisor: Number(loan.lateDailyDivisor || 30),
     penaltyRate: loan.penaltyRate ?? 2,
     dailyInterestRate: loan.dailyInterestRate ?? 0.1,
-    totalCount: installment ? (loan.installmentsCount || 1) : (loan.installmentsCount || 1),
+    totalCount: loan.installmentsCount || 1,
     dueDate: installment ? installment.dueDate : (loan.startDate || new Date().toISOString().split('T')[0]),
     startDate: loan.startDate || new Date().toISOString().split('T')[0],
     creditorName: (settings && settings.businessName) || 'Vando motos locadora LTDA',
     creditorCpfCnpj: (settings && settings.creditorCpfCnpj) || '28.623.431-0001-23',
     creditorCity: (settings && settings.creditorCity) || 'PORTO VELHO RONDONIA',
     creditorPhone: (settings && (settings.pixKey || settings.phone)) || '69992323382',
-    signature: loan.signature || (installment && installment.signature) || null
+    signed: !!sigMeta,
+    signedAt: sigMeta ? (sigMeta.timestamp || loan.signedAt || '') : '',
+    signProtocol: sigMeta ? (sigMeta.protocol || loan.signProtocol || '') : ''
   };
 
   if (loan.guarantee && (loan.guarantee.description || loan.guarantee.type)) {
@@ -116,12 +122,19 @@ export function renderPublicSigningPortal(container, rawData) {
     }
   }
 
-  // Verifica se já foi assinado e salvo no localStorage deste navegador
+  // Verifica se já foi assinado (via estado local, localStorage ou metadados do token)
   const localSavedSig = localStorage.getItem(`vando_signed_${data.loanId}`);
   if (localSavedSig && !data.signature) {
     try {
       data.signature = JSON.parse(localSavedSig);
     } catch (e) {}
+  }
+  if (!data.signature && data.signed) {
+    data.signature = {
+      method: 'GOV.BR',
+      timestamp: data.signedAt || '',
+      protocol: data.signProtocol || ''
+    };
   }
 
   const isAlreadySigned = !!data.signature;
@@ -143,7 +156,9 @@ export function renderPublicSigningPortal(container, rawData) {
     totalPayable: data.totalPayable || (localLoan ? localLoan.totalPayable : data.amount),
     principal: data.principal || (localLoan ? localLoan.principal : 0),
     interestRate: data.interestRate ?? (localLoan ? localLoan.interestRate : 0),
-    interestType: data.interestType || (localLoan ? localLoan.interestType : 'simple'),
+    interestType: data.interestType || (localLoan ? localLoan.interestType : 'interest_only'),
+    lateFeeMode: data.lateFeeMode || (localLoan ? localLoan.lateFeeMode : 'standard'),
+    lateDailyDivisor: data.lateDailyDivisor ?? (localLoan ? localLoan.lateDailyDivisor : 30),
     penaltyRate: data.penaltyRate ?? (localLoan ? localLoan.penaltyRate : 2),
     dailyInterestRate: data.dailyInterestRate ?? (localLoan ? localLoan.dailyInterestRate : 0.1),
     installmentsCount: data.totalCount || (localLoan ? localLoan.installmentsCount : 1) || 1,
@@ -276,8 +291,13 @@ export function renderPublicSigningPortal(container, rawData) {
     });
   });
 
-  // Configura as ações do fluxo de assinatura Gov.br
-  setupGovSigningActions(container, data);
+  // Configura as ações do fluxo de assinatura Gov.br com PDF real
+  setupGovSigningActions(container, data, {
+    loan: mockLoan,
+    client: mockClient,
+    installments: contractInsts,
+    settings: mockSettings
+  });
 }
 
 /**
@@ -309,11 +329,18 @@ function renderGovSigningForm(data) {
           <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 12px 34px; line-height: 1.4;">
             Gere o arquivo PDF oficial do seu contrato / nota promissória para enviar ao site do Gov.br.
           </p>
-          <div style="margin-left: 34px;">
-            <button type="button" class="btn btn-secondary" id="btn-gov-download-pdf" style="font-weight: 700; padding: 10px 18px; border-radius: 8px;">
-              ${icon('download', 16)} Baixar / Salvar Contrato em PDF
+          <div style="margin-left: 34px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary" id="btn-gov-download-pdf" style="font-weight: 700; padding: 11px 18px; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px;">
+              ${icon('download', 16)} Baixar Contrato Oficial (.pdf)
+            </button>
+            <button type="button" class="btn btn-secondary" id="btn-gov-share-pdf" style="font-weight: 600; padding: 11px 16px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px;">
+              ${icon('share', 15)} Compartilhar / Salvar
+            </button>
+            <button type="button" class="btn btn-secondary" id="btn-gov-print-paper" style="font-weight: 600; padding: 11px 14px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px;">
+              ${icon('print', 15)} Imprimir
             </button>
           </div>
+          <div id="gov-pdf-feedback" style="margin: 8px 0 0 34px; font-size: 0.78rem; color: var(--green-light); display: none;"></div>
         </div>
 
         <!-- Passo 2 -->
@@ -361,12 +388,62 @@ function renderGovSigningForm(data) {
 /**
  * Configura as ações dos botões do fluxo de assinatura Gov.br
  */
-function setupGovSigningActions(container, data) {
+function setupGovSigningActions(container, data, pdfContext = null) {
   const downloadBtn = container.querySelector('#btn-gov-download-pdf');
+  const shareBtn = container.querySelector('#btn-gov-share-pdf');
+  const printBtn = container.querySelector('#btn-gov-print-paper');
+  const feedbackEl = container.querySelector('#gov-pdf-feedback');
   const wppBtn = container.querySelector('#btn-gov-send-wpp');
 
+  const getPdfParams = () => ({
+    loan: pdfContext?.loan || { id: data.loanId, startDate: data.startDate, principal: data.principal, totalPayable: data.totalPayable || data.amount, interestRate: data.interestRate, installmentsCount: data.totalCount || 1 },
+    client: pdfContext?.client || { name: data.clientName, cpf: data.clientCpf, phone: data.clientPhone, address: data.clientAddress },
+    installments: pdfContext?.installments || [{ number: data.instNum || 1, dueDate: data.dueDate, installmentAmount: data.amount }],
+    settings: pdfContext?.settings || { businessName: data.creditorName, creditorCpfCnpj: data.creditorCpfCnpj, creditorCity: data.creditorCity },
+    docMode: 'both'
+  });
+
   if (downloadBtn) {
-    downloadBtn.addEventListener('click', () => {
+    downloadBtn.addEventListener('click', async () => {
+      try {
+        const res = await downloadContractPdf(getPdfParams());
+        if (feedbackEl) {
+          feedbackEl.style.display = 'block';
+          feedbackEl.textContent = `✓ Arquivo "${res.filename}" gerado! Agora toque no Passo 2 para carregar esse PDF no Gov.br.`;
+        }
+        showToast(`PDF "${res.filename}" baixado! Envie no site assinador.iti.br.`, 'success');
+      } catch (err) {
+        console.error('Erro ao gerar PDF:', err);
+        showToast('Não foi possível baixar automaticamente. Tentando impressão...', 'warning');
+        window.print();
+      }
+    });
+  }
+
+  if (shareBtn) {
+    shareBtn.addEventListener('click', async () => {
+      try {
+        const { blob, filename } = generateContractPdf(getPdfParams());
+        const file = new File([blob], filename, { type: 'application/pdf' });
+        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+          await navigator.share({
+            files: [file],
+            title: 'Contrato Vando Motos (Gov.br)',
+            text: 'Salve este PDF no celular e envie no assinador.iti.br'
+          });
+        } else {
+          await downloadContractPdf(getPdfParams());
+        }
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          await downloadContractPdf(getPdfParams());
+        }
+      }
+    });
+  }
+
+  if (printBtn) {
+    printBtn.addEventListener('click', () => {
       window.print();
     });
   }
@@ -381,8 +458,7 @@ function setupGovSigningActions(container, data) {
         `👤 *CPF:* ${data.clientCpf || 'Registrado'}\n\n` +
         `Estou anexando o arquivo PDF assinado com o carimbo oficial do Governo Federal aqui nesta conversa para validação!`;
 
-      const url = createWhatsAppUrl(vandoPhone, msg);
-      window.open(url, '_blank');
+      openWhatsAppWithPrompt(vandoPhone, msg, 'Mensagem copiada! Envie no WhatsApp da loja.');
     });
   }
 }
